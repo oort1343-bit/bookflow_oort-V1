@@ -1,0 +1,27 @@
+BookFlow 정리 폴더 (2026-12-09)
+
+1_웹사이트_BookFlow_소스(비밀파일포함).zip
+   - 손님 예약 / AI 상담 / 원장님 대시보드 / 운영자 어드민 웹사이트 전체 소스
+   - .env.local (비밀번호·구글 드라이브 키 들어 있음) 포함
+   - 빠진 것: node_modules, .next (npm install 하면 다시 생김)
+   - 실행: 압축 풀고 폴더에서 npm install → npm run dev → http://localhost:3000
+
+2_윈도우앱_Oort_소스.zip
+   - 김범준 윈도우 앱(Oort / BookFlow Desk) 소스
+   - 빠진 것: node_modules (npm install 하면 다시 생김)
+
+3_윈도우앱_Oort_실행파일.zip
+   - BookFlow-Desk-1.0.0-portable.exe (설치 없이 더블클릭으로 실행)
+
+4_구글드라이브_키파일.zip
+   - BookFlow_구글키.json (구글 드라이브 서비스 계정 키)
+   - 앱 설정: 키 파일 불러오기 → 이 파일 선택
+   - 폴더 ID: 1XBFScpHD44mMdm5Q9sVca5mVPEC-h6-5
+   - 매장 코드: demo-active / demo-trial / demo-pending / demo-grace / demo-expired
+
+5. 오르트오류 리스트
+컨트롤+방향키 
+
+[깃허브 올릴 때 주의]
+ - 저장소는 꼭 Private(비공개)로 만들 것. Public 으로 올리면 구글이 키를 자동으로 막아 버림.
+ - 3번 exe zip 은 106MB 라서 일반 업로드(25MB / 100MB 제한)가 안 됨 → 저장소의 Releases 에 첨부해서 올릴 것.
