@@ -1,7 +1,9 @@
 import { useSyncExternalStore } from "react";
 import { buildSeed, DEMO_EMAIL, DEMO_PASSWORD } from "./seed.js";
-import { deskSlots, graceUntil, resolveAccess, MONTHLY_FEE, MONTHLY_CREDITS, PERIOD_DAYS } from "./rules.js";
-import { addDays, localDate, zonedToUtc } from "./time.js";
+import { deskSlots, graceUntil, resolveAccess, GRACE_HOURS, MONTHLY_FEE, MONTHLY_CREDITS, PERIOD_DAYS } from "./rules.js";
+import { addDays, formatDateTime, localDate, localTime, toMinutes, zonedToUtc } from "./time.js";
+import { TREATMENT_PRESETS } from "./presets.js";
+import { renderTemplate } from "../bot/templates.js";
 
 // 📦 BookFlow 데이터 창고 (임시데이터 모드)
 //
@@ -14,8 +16,10 @@ import { addDays, localDate, zonedToUtc } from "./time.js";
 
 const DB_KEY = "bookflow.v4.db";
 const SESSION_KEY = "bookflow.v4.session";
-const SITE_KEY = "bookflow.v4.site";
+const SETTINGS_KEY = "bookflow.v4.settings";
 export const DEFAULT_SITE = "http://localhost:3000";
+// 앱 설정: 손님 예약 링크에 쓰는 웹사이트 주소 + 무통장 입금 안내 계좌
+const DEFAULT_SETTINGS = { site: DEFAULT_SITE, bank_name: "", bank_account: "", bank_holder: "" };
 
 function readJson(key) {
   try {
@@ -27,7 +31,20 @@ function readJson(key) {
 
 function loadDb() {
   const saved = readJson(DB_KEY);
-  if (saved?.version === 1 && Array.isArray(saved.stores)) return saved;
+  if (saved?.version === 2 && Array.isArray(saved.stores)) return saved;
+  if (saved?.version === 1 && Array.isArray(saved.stores)) {
+    // 예전 버전으로 저장된 임시데이터에 새 칸만 덧붙여요 (쓰던 내용은 그대로)
+    const upgraded = {
+      ...saved,
+      version: 2,
+      stores: saved.stores.map((s) => ({ address: null, parking_info: null, timezone: "Asia/Seoul", ...s })),
+      chat_logs: [],
+      notifications: [],
+      cards: [],
+    };
+    localStorage.setItem(DB_KEY, JSON.stringify(upgraded));
+    return upgraded;
+  }
   const fresh = buildSeed();
   localStorage.setItem(DB_KEY, JSON.stringify(fresh));
   return fresh;
@@ -36,7 +53,8 @@ function loadDb() {
 let state = {
   db: loadDb(),
   session: readJson(SESSION_KEY) || { loggedIn: false, storeId: null },
-  site: localStorage.getItem(SITE_KEY) || DEFAULT_SITE,
+  settings: { ...DEFAULT_SETTINGS, ...(readJson(SETTINGS_KEY) || {}) },
+  operatorCalls: [], // (개발자용) 운영자 웹훅이 불렸을 기록. 저장하지 않아요
 };
 const listeners = new Set();
 
@@ -112,15 +130,21 @@ export function resetDemo() {
   saveSession({ ...state.session, storeId: null });
 }
 
-// 손님 예약 링크에 쓰는 웹사이트 주소
-export function setSite(url) {
-  const v = String(url || "").trim().replace(/\/+$/, "");
-  if (!/^https?:\/\/[^\s/]+/.test(v)) return fail("http:// 또는 https:// 로 시작하는 주소를 넣어 주세요.");
-  localStorage.setItem(SITE_KEY, v);
-  emit({ site: v });
+// 앱 설정 저장 (웹사이트 주소, 입금 계좌)
+export function saveSettings(input) {
+  const site = String(input.site ?? state.settings.site).trim().replace(/\/+$/, "");
+  if (!/^https?:\/\/[^\s/]+/.test(site)) return fail("웹사이트 주소는 http:// 또는 https:// 로 시작해야 해요.");
+  const settings = {
+    site,
+    bank_name: text(input.bank_name ?? state.settings.bank_name, 20),
+    bank_account: text(input.bank_account ?? state.settings.bank_account, 30),
+    bank_holder: text(input.bank_holder ?? state.settings.bank_holder, 30),
+  };
+  localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+  emit({ settings });
   return ok();
 }
-export const bookingUrl = (store, site = state.site) => `${site}/book/${encodeURIComponent(store.store_code)}`;
+export const bookingUrl = (store, site = state.settings.site) => `${site}/book/${encodeURIComponent(store.store_code)}`;
 
 // ───────────── 예약 ─────────────
 
@@ -307,6 +331,7 @@ export function requestBankRenewal(input) {
     method: "BANK_TRANSFER",
     status: "PENDING",
     amount: MONTHLY_FEE,
+    period_start: null,
     period_end: null,
     depositor_name: depositor,
     business_reg_no: reg || null,
@@ -318,6 +343,28 @@ export function requestBankRenewal(input) {
   return ok();
 }
 
+// 결제 1건을 "완료"로 만들고 구독을 30일 늘려요 (v4 와 같은 규칙)
+//   - 남은 기간이 있거나 유예 중이면 만료일 뒤에 이어 붙이고, 유예까지 끝났으면 지금부터 30일
+function settle(db, store, payment) {
+  const now = Date.now();
+  const expires = new Date(store.expires_at).getTime();
+  const hasPaid = db.payments.some((p) => p.store_id === store.id && p.status === "PAID");
+  let start;
+  if (!hasPaid) start = store.subscription_status === "TRIAL" && expires > now ? expires : now;
+  else start = expires > now - GRACE_HOURS * 60 * 60 * 1000 ? expires : now;
+  const expires_at = new Date(start + PERIOD_DAYS * 24 * 60 * 60 * 1000).toISOString();
+  const paid = { ...payment, status: "PAID", paid_at: new Date(now).toISOString(), period_start: new Date(start).toISOString(), period_end: expires_at };
+  return {
+    ...db,
+    payments: db.payments.some((p) => p.id === paid.id) ? db.payments.map((p) => (p.id === paid.id ? paid : p)) : [...db.payments, paid],
+    stores: db.stores.map((s) =>
+      s.id === store.id
+        ? { ...s, subscription_status: "ACTIVE", expires_at, grace_until: graceUntil(expires_at), alimtalk_credits: Math.max(s.alimtalk_credits, MONTHLY_CREDITS) }
+        : s
+    ),
+  };
+}
+
 // (임시데이터 전용) 운영팀이 입금을 확인한 것처럼 처리 → 30일 연장
 // 진짜 서비스에서는 운영팀이 웹사이트 운영자 화면에서 눌러 주는 일이에요.
 export function demoConfirmDeposit() {
@@ -326,19 +373,57 @@ export function demoConfirmDeposit() {
   const db = state.db;
   const pending = db.payments.find((p) => p.store_id === store.id && p.status === "PENDING");
   if (!pending) return fail("입금 대기 중인 신청이 없어요.");
-  const now = Date.now();
-  const base = Math.max(now, new Date(store.expires_at).getTime()); // 남은 기간이 있으면 그 뒤에 이어 붙여요
-  const expires_at = new Date(base + PERIOD_DAYS * 24 * 60 * 60 * 1000).toISOString();
-  saveDb({
-    ...db,
-    payments: db.payments.map((p) => (p.id === pending.id ? { ...p, status: "PAID", paid_at: new Date(now).toISOString(), period_end: expires_at } : p)),
-    stores: db.stores.map((s) =>
-      s.id === store.id
-        ? { ...s, subscription_status: "ACTIVE", expires_at, grace_until: graceUntil(expires_at), alimtalk_credits: Math.max(s.alimtalk_credits, MONTHLY_CREDITS) }
-        : s
-    ),
-  });
+  saveDb(settle(db, store, pending));
   return ok();
+}
+
+// ───────────── 카드 자동결제 (모의 결제) ─────────────
+// 실제 카드사·토스와 연결하지 않아요. v4 테스트 모드처럼 "결제된 것으로" 처리만 해요.
+
+export const cardOf = (db, storeId) => db.cards.find((c) => c.store_id === storeId) || null;
+
+const cardPayment = (store) => ({
+  id: newId("pay"), store_id: store.id, method: "TOSS_BILLING", status: "PENDING", amount: MONTHLY_FEE,
+  period_start: null, period_end: null, depositor_name: null, business_reg_no: null, tax_invoice_email: null, paid_at: null, created_at: nowIso(),
+});
+
+// 카드 등록(처음이면 바로 첫 결제 + 30일 연장) 또는 카드 변경
+export function registerCard(input) {
+  const store = currentStore();
+  if (!store) return fail("매장을 먼저 골라 주세요.");
+  const number = digits(input.number);
+  if (number.length < 14 || number.length > 16) return fail("카드번호 14~16자리를 입력해 주세요.");
+  const company = text(input.company, 12) || "카드";
+  const card = { store_id: store.id, card_company: company, card_number_masked: `${number.slice(0, 4)}-****-****-${number.slice(-4)}`, created_at: nowIso() };
+  const db = state.db;
+  const had = cardOf(db, store.id);
+  let next = { ...db, cards: [...db.cards.filter((c) => c.store_id !== store.id), card] };
+  next = { ...next, stores: next.stores.map((s) => (s.id === store.id ? { ...s, billing_method: "TOSS_BILLING" } : s)) };
+  if (!had) next = settle(next, next.stores.find((s) => s.id === store.id), cardPayment(store));
+  saveDb(next);
+  return ok({ charged: !had });
+}
+
+// 자동결제 켜기/끄기 (끄면 계좌이체로 연장)
+export function setAutoPay(on) {
+  const store = currentStore();
+  if (!store) return fail("매장을 먼저 골라 주세요.");
+  if (on && !cardOf(state.db, store.id)) return fail("카드를 먼저 등록해 주세요.");
+  patchStore(store.id, (s) => ({ ...s, billing_method: on ? "TOSS_BILLING" : "BANK_TRANSFER" }));
+  return ok();
+}
+
+// 만료일이 된 자동결제 매장을 결제해요 (v4 의 정기결제 배치와 같은 일). 앱이 켜져 있을 때 1분마다 확인해요.
+export function runBilling() {
+  let db = state.db;
+  let changed = false;
+  for (const store of db.stores) {
+    if (store.billing_method !== "TOSS_BILLING" || !cardOf(db, store.id)) continue;
+    if (Date.now() < new Date(store.expires_at).getTime()) continue;
+    db = settle(db, store, cardPayment(store));
+    changed = true;
+  }
+  if (changed) saveDb(db);
 }
 
 // 세금계산서 정보 저장
@@ -351,4 +436,201 @@ export function saveTaxInfo(input) {
   if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return fail("이메일 주소를 다시 확인해 주세요.");
   patchStore(store.id, (s) => ({ ...s, tax_company_name: text(input.company_name, 40) || null, tax_business_reg_no: reg || null, tax_invoice_email: email || null }));
   return ok();
+}
+
+// ───────────── 매장 정보 · 1분 자동 세팅 ─────────────
+
+// 전화번호·오시는 길·주차 안내 (상담 봇이 이 내용으로 안내해요)
+export function saveStoreInfo(input) {
+  const { store, error } = openStore();
+  if (error) return fail(error);
+  patchStore(store.id, (s) => ({ ...s, phone: text(input.phone, 20) || null, address: text(input.address, 100) || null, parking_info: text(input.parking_info, 100) || null }));
+  return ok();
+}
+
+// 업종을 고르면 대표 시술 10종을 자동으로 채워요. replace=true 면 지금 시술표를 새 것으로 바꿔요(지난 예약 기록은 남아요).
+export function applyPreset({ industry, replace, capacity }) {
+  const { store, error } = openStore();
+  if (error) return fail(error);
+  const preset = TREATMENT_PRESETS[industry];
+  if (!preset) return fail("업종을 골라 주세요.");
+  const cap = Math.round(Number(capacity));
+  if (!(cap >= 1 && cap <= 50)) return fail("베드 수는 1~50 사이로 입력해 주세요.");
+  const db = state.db;
+  let treatments = db.treatments;
+  if (replace) {
+    const stamp = Date.now().toString(36);
+    treatments = [
+      ...treatments.map((t) => (t.store_id === store.id ? { ...t, is_active: false } : t)),
+      ...preset.map((t, i) => ({ id: `${store.id}-${stamp}-${i + 1}`, store_id: store.id, ...t, is_active: true, sort_order: i })),
+    ];
+  }
+  saveDb({ ...db, treatments, stores: db.stores.map((s) => (s.id === store.id ? { ...s, industry, capacity: cap } : s)) });
+  return ok();
+}
+
+// ───────────── 달력용: 날짜별 예약 수 ─────────────
+
+// { "2026-12-19": 5, ... } (확정 + 완료만 세요)
+export function countsByDate(db, storeId) {
+  const counts = {};
+  for (const r of db.reservations) {
+    if (r.store_id !== storeId || (r.status !== "CONFIRMED" && r.status !== "COMPLETED")) continue;
+    const d = localDate(r.starts_at);
+    counts[d] = (counts[d] || 0) + 1;
+  }
+  return counts;
+}
+
+// ───────────── 알림톡 (시뮬레이션 발송) ─────────────
+// 실제로는 보내지 않고 "보낸 것으로" 기록만 남겨요. 규칙은 v4 와 같아요.
+//   · 예약 확정 안내: 손님이 예약한 직후
+//   · 방문 D-1 / 2시간 전 리마인드: 예약확정 상태이고 아직 방문 전일 때만
+//   · 사후관리 D+1·D+3·D+7: 원장님이 [시술완료]로 바꾼 손님만 (노쇼·취소는 절대 안 보내요)
+//   · 알림톡 수신 동의가 없는 예약(데스크 등록)은 보내지 않아요
+
+const AFTERCARE = [["AFTERCARE_D1", 1], ["AFTERCARE_D3", 3], ["AFTERCARE_D7", 7]];
+
+export const notificationsOf = (db, storeId) =>
+  db.notifications.filter((n) => n.store_id === storeId).sort((a, b) => b.created_at.localeCompare(a.created_at));
+
+// 알림 1건 발송. 바뀐 db 를 돌려줘요 (보낼 수 없으면 그대로)
+function deliver(db, kind, r, now) {
+  if (!r.alimtalk_agreed_at) return db;
+  const aftercare = kind.startsWith("AFTERCARE");
+  if (aftercare ? !(r.status === "COMPLETED" && r.completed_at) : !(r.status === "CONFIRMED" && new Date(r.starts_at).getTime() > now.getTime())) return db;
+  if (db.notifications.some((n) => n.reservation_id === r.id && n.kind === kind && n.ref_at === r.starts_at)) return db; // 같은 알림은 한 번만
+  const store = db.stores.find((s) => s.id === r.store_id);
+  if (!store || !resolveAccess(store, now).booking) return db; // 만료된 매장은 발송 차단
+  const treatment = db.treatments.find((t) => t.id === r.treatment_id);
+  const content = renderTemplate(kind, {
+    "#{고객명}": r.customer_name,
+    "#{매장명}": store.name,
+    "#{시술명}": treatment?.name ?? "예약 시술",
+    "#{예약일시}": formatDateTime(r.starts_at),
+    "#{관리링크}": `${state.settings.site}/book/${store.store_code}/manage/${r.id}`,
+    "#{예약링크}": bookingUrl(store),
+    "#{매장전화}": store.phone ?? "매장",
+    "#{주의사항}": treatment?.caution ? `· ${treatment.caution}` : "· 시술 부위를 깨끗하게 유지하고 충분히 보습해 주세요.",
+  });
+  const noCredit = store.alimtalk_credits <= 0;
+  const log = {
+    id: newId("noti"), store_id: store.id, reservation_id: r.id, kind, ref_at: r.starts_at,
+    status: noCredit ? "SKIPPED" : "SENT", channel: noCredit ? null : "SIMULATED_ALIMTALK",
+    to_phone: r.customer_phone, content, error: noCredit ? "알림톡 잔여 건수 없음" : null, created_at: now.toISOString(),
+  };
+  return {
+    ...db,
+    notifications: [...db.notifications, log],
+    stores: noCredit ? db.stores : db.stores.map((s) => (s.id === store.id ? { ...s, alimtalk_credits: s.alimtalk_credits - 1 } : s)),
+  };
+}
+
+// 지금 보내야 할 리마인드·사후관리 알림을 찾아서 보내요. 앱이 켜져 있을 때 1분마다 돌아요.
+export function runNotifications(now = new Date()) {
+  const HOUR = 3600000;
+  const t = now.getTime();
+  const nowMin = toMinutes(localTime(now));
+  const between = (from, to) => nowMin >= from * 60 && nowMin < to * 60;
+  const today = localDate(now);
+  let db = state.db;
+  const before = db;
+  for (const r of before.reservations) {
+    const starts = new Date(r.starts_at).getTime();
+    const created = new Date(r.created_at).getTime();
+    if (r.status === "CONFIRMED" && starts > t) {
+      const lead = starts - t;
+      // D-1: 방문 24시간 전부터, 하루 이상 미리 잡은 예약만, 밤 9시~아침 9시 제외
+      if (lead <= 24 * HOUR && lead > 2 * HOUR && starts - created > 24 * HOUR && between(9, 21)) db = deliver(db, "REMIND_D1", r, now);
+      // 2시간 전: 2시간 전 ~ 15분 전, 2시간 이상 미리 잡은 예약만
+      if (lead <= 2 * HOUR && lead > 15 * 60000 && starts - created > 2 * HOUR) db = deliver(db, "REMIND_2H", r, now);
+    }
+    if (r.status === "COMPLETED" && r.completed_at && starts > t - 9 * 24 * HOUR && between(10, 20)) {
+      const treatedOn = localDate(r.starts_at);
+      for (const [kind, days] of AFTERCARE) {
+        const due = addDays(treatedOn, days);
+        if (today === due || today === addDays(due, 1)) db = deliver(db, kind, r, now);
+      }
+    }
+  }
+  if (db !== before) saveDb(db);
+}
+
+// ───────────── 손님 예약창에서 들어온 예약 (개발자용 챗봇 실험에서 써요) ─────────────
+
+// 손님이 예약창에서 예약한 것과 같은 예약을 만들어요: 동의 기록 있음 → 예약 확정 알림톡까지 나가요.
+export function addOnlineReservation({ store_id, treatment_id, starts_at, customer_name, customer_phone }) {
+  const db = state.db;
+  const store = db.stores.find((s) => s.id === store_id);
+  const treatment = db.treatments.find((t) => t.id === treatment_id && t.store_id === store_id);
+  if (!store || !treatment) return fail("매장이나 시술을 찾지 못했어요.");
+  if (!resolveAccess(store).booking) return fail("만료된 매장이라 예약창이 닫혀 있어요.");
+  const start = new Date(starts_at).getTime();
+  const end = start + treatment.duration_min * 60000;
+  const overlapping = db.reservations.filter((r) => r.store_id === store.id && r.status === "CONFIRMED" && new Date(r.starts_at).getTime() < end && new Date(r.ends_at).getTime() > start);
+  if (overlapping.length >= store.capacity) return fail("그 시간은 방금 마감됐어요.");
+  const now = new Date();
+  const reservation = {
+    id: newId("resv"), store_id: store.id, treatment_id: treatment.id,
+    customer_name: text(customer_name, 30) || "테스트 손님", customer_phone: digits(customer_phone) || "01000000000",
+    starts_at: new Date(start).toISOString(), ends_at: new Date(end).toISOString(),
+    status: "CONFIRMED", source: "ONLINE", alimtalk_agreed_at: now.toISOString(), completed_at: null,
+    created_at: now.toISOString(), updated_at: now.toISOString(),
+  };
+  saveDb(deliver({ ...db, reservations: [...db.reservations, reservation] }, "CONFIRMED", reservation, now));
+  return ok({ reservation });
+}
+
+// ───────────── 상담 봇 연결 (bot/repo.js 가 이걸 써요) ─────────────
+// v4 봇 코드가 부르는 이름 그대로 맞춰 둔 함수들이에요.
+
+export const chatLogsOf = (db, storeId, sessionId) => db.chat_logs.filter((l) => l.store_id === storeId && l.session_id === sessionId);
+
+export const botRepo = {
+  getChatLead(storeId, sessionId) {
+    return state.db.leads.find((l) => l.store_id === storeId && l.session_id === sessionId) || null;
+  },
+  appendChatLogs(rows) {
+    const now = Date.now();
+    const db = state.db;
+    saveDb({ ...db, chat_logs: [...db.chat_logs, ...rows.map((r, i) => ({ id: newId("chat"), ...r, created_at: new Date(now + i).toISOString() }))] });
+  },
+  upsertChatLead(storeId, sessionId, patch) {
+    const db = state.db;
+    const now = nowIso();
+    const { add_messages, ...rest } = patch;
+    const found = db.leads.find((l) => l.store_id === storeId && l.session_id === sessionId);
+    const base = found || {
+      id: newId("lead"), store_id: storeId, session_id: sessionId, status: "OPEN", interested_treatment: null,
+      lead_name: null, lead_phone: null, summary: null, locale: "ko", message_count: 0, escalated_at: null, last_message_at: now,
+    };
+    const lead = { ...base };
+    for (const [k, v] of Object.entries(rest)) if (v !== undefined) lead[k] = v;
+    if (add_messages) {
+      lead.message_count += add_messages;
+      lead.last_message_at = now;
+    }
+    saveDb({ ...db, leads: found ? db.leads.map((l) => (l.id === lead.id ? lead : l)) : [...db.leads, lead] });
+    return lead;
+  },
+  listBusyIntervals(storeId, fromIso, toIso, excludeId) {
+    const from = new Date(fromIso).getTime();
+    const to = new Date(toIso).getTime();
+    return state.db.reservations
+      .filter((r) => r.store_id === storeId && r.status === "CONFIRMED" && r.id !== excludeId && new Date(r.starts_at).getTime() < to && new Date(r.ends_at).getTime() > from)
+      .map((r) => ({ starts_at: r.starts_at, ends_at: r.ends_at }));
+  },
+  listChatHistory(storeId, sessionId, limit) {
+    return chatLogsOf(state.db, storeId, sessionId).slice(-limit);
+  },
+  createOwnerAlert(input) {
+    const db = state.db;
+    const alert = { id: newId("alert"), ...input, acknowledged_at: null, created_at: nowIso() };
+    saveDb({ ...db, alerts: [...db.alerts, alert] });
+    return alert;
+  },
+};
+
+export function logOperatorCall(call) {
+  emit({ operatorCalls: [...state.operatorCalls, { ...call, at: nowIso() }].slice(-30) });
 }

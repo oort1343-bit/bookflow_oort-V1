@@ -1,29 +1,93 @@
 import { useState } from "react";
 import Icon from "../../shared/Icon.jsx";
-import { useBookflow, activeTreatments, saveTreatment, removeTreatment, setDayClosed, setOpenOnHolidays, saveHours } from "./data/db.js";
+import { useBookflow, activeTreatments, saveTreatment, removeTreatment, setDayClosed, setOpenOnHolidays, saveHours, saveStoreInfo, applyPreset } from "./data/db.js";
 import { koreanHolidays } from "./data/holidays.js";
+import { INDUSTRY_LABEL, TREATMENT_PRESETS } from "./data/presets.js";
 import { addDays, dayLabel, formatWon, localDate, WEEKDAY_KO } from "./data/time.js";
-import { Card, Field, Modal, Toggle, report, ui } from "./ui.jsx";
+import { Field, Group, Header, Modal, Row, Segmented, Toggle, report, ui } from "./ui.jsx";
 
-// ③ 매장 설정: 임시 휴무 / 공휴일 / 시술·가격 / 영업시간·점심시간·베드 수
+// ③ 매장 설정 (아이폰 설정 방식)
+// 첫 화면에는 줄 몇 개만 보여요. 줄을 누르면 그 설정만 있는 화면으로 들어가고, [매장 설정]을 누르면 돌아와요.
+
+const DAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
+
+const PAGES = {
+  closures: { title: "임시 휴무", Page: Closures },
+  holidays: { title: "공휴일 진료", Page: Holidays },
+  treatments: { title: "시술·가격표", Page: Treatments },
+  hours: { title: "영업시간", Page: Hours },
+  info: { title: "매장 정보", Page: Info },
+  preset: { title: "1분 자동 세팅", Page: Preset },
+};
+
+// 첫 화면 오른쪽에 보여줄 "지금 값" 한 줄 요약
+function hoursSummary(store) {
+  const open = DAYS.filter((d) => store.business_hours[d]);
+  if (open.length === 0) return "모두 휴무";
+  const off = DAYS.filter((d) => !store.business_hours[d]).map((d) => WEEKDAY_KO[d]);
+  const first = store.business_hours[open[0]];
+  return `${first.open}–${first.close}${off.length ? ` · ${off.join("·")} 휴무` : ""}`;
+}
 
 export default function StoreSettings({ store, say }) {
+  const { db } = useBookflow();
+  const [page, setPage] = useState(null);
+  const [anim, setAnim] = useState("bf-rise");
+  const today = localDate();
+
+  const open = (key) => {
+    setAnim("bf-push");
+    setPage(key);
+  };
+  const back = () => {
+    setAnim("bf-pull");
+    setPage(null);
+  };
+
+  if (page) {
+    const { title, Page } = PAGES[page];
+    return (
+      <div style={ui.page}>
+        <div key={page} className={anim} style={ui.narrow}>
+          <Header title={title} onBack={back} backLabel="매장 설정" />
+          <Page store={store} say={say} onDone={back} />
+        </div>
+      </div>
+    );
+  }
+
+  const closedToday = store.closed_dates.includes(today);
+  const later = store.closed_dates.filter((d) => d > today).length;
+  const count = activeTreatments(db, store.id).length;
+
   return (
     <div style={ui.page}>
-      <h1 style={ui.h1}>매장 설정</h1>
-      <div style={ui.grid2}>
-        <Card icon="calendar" title="임시 휴무 · 예약 마감" desc="갑자기 쉬는 날, 한 번 누르면 그날 손님 예약을 바로 막아요. (이미 잡힌 예약은 그대로예요)">
-          <Closures store={store} say={say} />
-        </Card>
-        <Card icon="sparkle" title="공휴일 진료" desc="설날·추석·대체공휴일 같은 공휴일은 기본으로 예약을 받지 않아요.">
-          <Holidays store={store} say={say} />
-        </Card>
-      </div>
-      <div style={ui.grid2}>
-        <Treatments store={store} say={say} />
-        <Card icon="clock" title="영업시간 · 점심시간 · 베드 수" desc="점심시간에는 예약을 받지 않고, 같은 시간엔 베드 수만큼만 받아요.">
-          <Hours key={JSON.stringify([store.business_hours, store.lunch_start, store.lunch_end, store.capacity])} store={store} say={say} />
-        </Card>
+      <div key="root" className={anim} style={ui.narrow}>
+        <Header title="매장 설정" />
+
+        <Group footer="켜면 오늘 손님 예약을 바로 막아요. 이미 잡힌 예약은 그대로예요.">
+          <Row
+            first
+            label="오늘 휴무"
+            sub={dayLabel(today)}
+            right={<Toggle on={closedToday} label="오늘 휴무" onChange={(v) => report(setDayClosed(today, v), say, v ? "오늘 예약을 마감했어요." : "오늘 예약을 다시 열었어요.")} />}
+          />
+        </Group>
+
+        <Group title="쉬는 날">
+          <Row first label="임시 휴무" value={later ? `${later}일 예정` : "없음"} onClick={() => open("closures")} />
+          <Row label="공휴일 진료" value={store.open_on_holidays ? "정상 진료" : "쉬어요"} onClick={() => open("holidays")} />
+        </Group>
+
+        <Group title="매장">
+          <Row first label="시술·가격표" value={`${count}개`} onClick={() => open("treatments")} />
+          <Row label="영업시간" value={hoursSummary(store)} onClick={() => open("hours")} />
+          <Row label="매장 정보" value={store.phone || "전화번호 없음"} onClick={() => open("info")} />
+        </Group>
+
+        <Group footer="업종만 고르면 대표 시술 10종과 가격이 한 번에 채워져요.">
+          <Row first label="1분 자동 세팅" value={INDUSTRY_LABEL[store.industry] ?? ""} onClick={() => open("preset")} />
+        </Group>
       </div>
     </div>
   );
@@ -36,46 +100,27 @@ function Closures({ store, say }) {
   const tomorrow = addDays(today, 1);
   const [newDate, setNewDate] = useState("");
   const closed = new Set(store.closed_dates);
-  const later = store.closed_dates.filter((d) => d > tomorrow);
+  const later = store.closed_dates.filter((d) => d > tomorrow).sort();
 
   const toggle = (date, next) => report(setDayClosed(date, next), say, next ? `${dayLabel(date)} 예약을 마감했어요.` : `${dayLabel(date)} 예약을 다시 열었어요.`);
 
-  const big = (label, date) => {
-    const on = closed.has(date);
-    return (
-      <button role="switch" aria-checked={on} onClick={() => toggle(date, !on)} style={{ ...s.bigSwitch, ...(on ? s.bigSwitchOn : {}) }}>
-        <span>
-          <b style={{ display: "block", fontSize: 15 }}>{label} {on ? "휴무" : "영업"}</b>
-          <span style={{ fontSize: 12, opacity: 0.8 }}>{dayLabel(date)}</span>
-        </span>
-        <span style={{ fontSize: 12, fontWeight: 700 }}>{on ? "눌러서 다시 열기" : "눌러서 마감"}</span>
-      </button>
-    );
-  };
-
   return (
-    <div style={s.col}>
-      <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-        {big("오늘", today)}
-        {big("내일", tomorrow)}
-      </div>
-      <div style={{ display: "flex", gap: 8 }}>
-        <input type="date" style={ui.input} value={newDate} min={today} onChange={(e) => setNewDate(e.target.value)} aria-label="휴무로 지정할 날짜" />
-        <button style={{ ...ui.ghost, flex: "none", height: 40 }} disabled={!newDate} onClick={() => toggle(newDate, true) && setNewDate("")}>
-          <Icon name="plus" size={16} /> 휴무 추가
-        </button>
-      </div>
-      {later.length > 0 && (
-        <ul style={s.chips}>
-          {later.map((d) => (
-            <li key={d} style={s.chip}>
-              {d.slice(0, 4)}년 {dayLabel(d)}
-              <button style={s.chipX} onClick={() => toggle(d, false)} aria-label={`${dayLabel(d)} 휴무 취소`}><Icon name="close" size={13} /></button>
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
+    <>
+      <Group footer="휴무로 바꾸면 그날 손님 예약이 막혀요. 이미 잡힌 예약은 그대로예요.">
+        <Row first label="오늘 휴무" sub={dayLabel(today)} right={<Toggle on={closed.has(today)} label="오늘 휴무" onChange={(v) => toggle(today, v)} />} />
+        <Row label="내일 휴무" sub={dayLabel(tomorrow)} right={<Toggle on={closed.has(tomorrow)} label="내일 휴무" onChange={(v) => toggle(tomorrow, v)} />} />
+      </Group>
+
+      <Group title="다른 날">
+        {later.map((d, i) => (
+          <Row key={d} first={i === 0} label={`${d.slice(0, 4)}년 ${dayLabel(d)}`} right={<button style={{ ...ui.textBtn, ...ui.danger }} onClick={() => toggle(d, false)} aria-label={`${dayLabel(d)} 휴무 취소`}>취소</button>} />
+        ))}
+        <div style={{ ...s.addRow, ...(later.length ? ui.rowLine : {}) }}>
+          <input type="date" style={{ ...ui.input, flex: 1 }} value={newDate} min={today} onChange={(e) => setNewDate(e.target.value)} aria-label="휴무로 지정할 날짜" />
+          <button style={{ ...ui.tinted, height: 40 }} disabled={!newDate} onClick={() => toggle(newDate, true) && setNewDate("")}>휴무 추가</button>
+        </div>
+      </Group>
+    </>
   );
 }
 
@@ -84,27 +129,19 @@ function Closures({ store, say }) {
 function Holidays({ store, say }) {
   const today = localDate();
   const year = Number(today.slice(0, 4));
-  const upcoming = [...koreanHolidays(year), ...koreanHolidays(year + 1)].filter(([d]) => d >= today && d < addDays(today, 366)).slice(0, 6);
+  const upcoming = [...koreanHolidays(year), ...koreanHolidays(year + 1)].filter(([d]) => d >= today && d < addDays(today, 366)).slice(0, 8);
   const on = store.open_on_holidays;
   return (
-    <div style={s.col}>
-      <div style={s.line}>
-        <span>
-          <b style={{ display: "block", fontSize: 14.5 }}>공휴일 정상 진료</b>
-          <span style={ui.sub}>{on ? "공휴일에도 그 요일 영업시간대로 예약을 받아요." : "공휴일은 자동으로 쉬어요."}</span>
-        </span>
-        <Toggle on={on} label="공휴일 정상 진료" onChange={(v) => report(setOpenOnHolidays(v), say, v ? "공휴일에도 예약을 받아요." : "공휴일은 자동으로 쉬어요.")} />
-      </div>
-      <ul style={s.holidays}>
-        {upcoming.map(([date, name]) => (
-          <li key={date} style={s.holiday}>
-            <span style={{ fontWeight: 700 }}>{dayLabel(date)}</span>
-            <span style={{ color: "var(--sub)" }}>{name}</span>
-            <span style={{ marginLeft: "auto", fontWeight: 700, color: on ? "var(--accent)" : "var(--sub)" }}>{on ? "영업" : "휴무"}</span>
-          </li>
+    <>
+      <Group footer={on ? "공휴일에도 그 요일 영업시간대로 예약을 받아요." : "설날·추석·대체공휴일에는 자동으로 예약을 받지 않아요."}>
+        <Row first label="공휴일 정상 진료" right={<Toggle on={on} label="공휴일 정상 진료" onChange={(v) => report(setOpenOnHolidays(v), say, v ? "공휴일에도 예약을 받아요." : "공휴일은 자동으로 쉬어요.")} />} />
+      </Group>
+      <Group title="다가오는 공휴일">
+        {upcoming.map(([date, name], i) => (
+          <Row key={date} first={i === 0} label={name} sub={dayLabel(date)} value={on ? "영업" : "휴무"} />
         ))}
-      </ul>
-    </div>
+      </Group>
+    </>
   );
 }
 
@@ -116,28 +153,17 @@ function Treatments({ store, say }) {
   const [editing, setEditing] = useState(null); // null = 닫힘, {} = 새 시술, {id,…} = 수정
 
   return (
-    <Card icon="check" title={`시술·가격표 (${list.length}개)`} desc="추가·수정·삭제하면 손님 예약창과 AI 상담 답변에 바로 반영돼요.">
-      <div style={s.col}>
-        <button style={{ ...ui.ghost, alignSelf: "flex-start", color: "var(--accent)" }} onClick={() => setEditing({})}>
-          <Icon name="plus" size={16} /> 시술 추가
+    <>
+      <Group footer="고치면 손님 예약창과 AI 상담 답변에 바로 반영돼요.">
+        {list.map((t, i) => (
+          <Row key={t.id} first={i === 0} label={t.name} sub={[`${t.duration_min}분`, t.description].filter(Boolean).join(" · ")} value={formatWon(t.price)} onClick={() => setEditing(t)} />
+        ))}
+        <button className="bf-row" style={{ ...ui.row, ...ui.rowBtn, ...(list.length ? ui.rowLine : {}), color: "var(--accent)", fontSize: 14.5, fontWeight: 500 }} onClick={() => setEditing({})}>
+          <Icon name="plus" size={16} stroke={2.2} /> 시술 추가
         </button>
-        {list.length === 0 && <p style={ui.sub}>등록된 시술이 없어요.</p>}
-        <ul style={s.treatments}>
-          {list.map((t) => (
-            <li key={t.id} style={s.treatment}>
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <b style={{ fontSize: 14.5 }}>{t.name}</b>
-                <p style={s.tMeta}>{t.duration_min}분 · {formatWon(t.price)}</p>
-                {t.description && <p style={s.tDesc}>{t.description}</p>}
-                {t.caution && <p style={{ ...s.tDesc, color: "#d97706" }}>주의: {t.caution}</p>}
-              </div>
-              <button style={ui.iconBtn} onClick={() => setEditing(t)} aria-label={`${t.name} 수정`} title="수정"><Icon name="edit" size={16} /></button>
-            </li>
-          ))}
-        </ul>
-      </div>
+      </Group>
       {editing && <TreatmentForm initial={editing} onClose={() => setEditing(null)} say={say} />}
-    </Card>
+    </>
   );
 }
 
@@ -177,17 +203,17 @@ function TreatmentForm({ initial, onClose, say }) {
         <Field label="한 줄 설명 (선택)"><input style={ui.input} value={f.description} onChange={ch("description")} placeholder="손님 예약창에 보여요" /></Field>
         <Field label="주의사항 (선택)"><input style={ui.input} value={f.caution} onChange={ch("caution")} placeholder="예: 시술 후 3일간 사우나를 피해 주세요" /></Field>
         {error && <p role="alert" style={ui.err}>{error}</p>}
-        <div style={{ ...ui.modalBtns, justifyContent: "space-between" }}>
+        <div style={{ ...ui.modalBtns, justifyContent: "space-between", alignItems: "center" }}>
           {isNew ? <span /> : askDelete ? (
-            <span style={ui.row}>
-              <button type="button" style={{ ...ui.ghost, ...ui.danger }} onClick={remove}>정말 삭제</button>
-              <button type="button" style={ui.ghost} onClick={() => setAskDelete(false)}>아니요</button>
+            <span style={ui.row2}>
+              <button type="button" style={{ ...ui.plain, ...ui.danger }} onClick={remove}>정말 삭제</button>
+              <button type="button" style={ui.plain} onClick={() => setAskDelete(false)}>아니요</button>
             </span>
           ) : (
-            <button type="button" style={{ ...ui.ghost, ...ui.danger }} onClick={() => setAskDelete(true)}><Icon name="trash" size={15} /> 삭제</button>
+            <button type="button" style={{ ...ui.textBtn, ...ui.danger }} onClick={() => setAskDelete(true)}>삭제</button>
           )}
-          <span style={ui.row}>
-            <button type="button" style={ui.ghost} onClick={onClose}>취소</button>
+          <span style={ui.row2}>
+            <button type="button" style={ui.plain} onClick={onClose}>취소</button>
             <button type="submit" style={ui.primary}>저장</button>
           </span>
         </div>
@@ -196,11 +222,9 @@ function TreatmentForm({ initial, onClose, say }) {
   );
 }
 
-// ───────────── 영업시간 ─────────────
+// ───────────── 영업시간 · 점심시간 · 베드 수 ─────────────
 
-const DAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
-
-function Hours({ store, say }) {
+function Hours({ store, say, onDone }) {
   const [hours, setHours] = useState(store.business_hours);
   const [lunchOn, setLunchOn] = useState(!!(store.lunch_start && store.lunch_end));
   const [lunch, setLunch] = useState({ start: store.lunch_start || "13:00", end: store.lunch_end || "14:00" });
@@ -213,82 +237,145 @@ function Hours({ store, say }) {
     e.preventDefault();
     const res = saveHours({ hours, lunch: lunchOn ? lunch : null, capacity });
     if (!res.ok) return setError(res.error);
-    setError(null);
     say("영업시간을 저장했어요.");
+    onDone();
   }
 
+  const times = (value, onChange, labels) => (
+    <span style={s.times}>
+      <input type="time" style={s.time} value={value[0]} step={1800} onChange={(e) => onChange(0, e.target.value)} aria-label={labels[0]} />
+      <span style={{ color: "var(--sub)" }}>–</span>
+      <input type="time" style={s.time} value={value[1]} step={1800} onChange={(e) => onChange(1, e.target.value)} aria-label={labels[1]} />
+    </span>
+  );
+
   return (
-    <form style={s.col} onSubmit={submit}>
-      <ul style={s.days}>
-        {DAYS.map((day) => {
+    <form style={s.form} onSubmit={submit}>
+      <Group title="요일별 영업시간">
+        {DAYS.map((day, i) => {
           const h = hours[day];
+          const ko = WEEKDAY_KO[day];
           return (
-            <li key={day} style={s.day}>
-              <b style={s.dayName}>{WEEKDAY_KO[day]}</b>
-              <Toggle on={!!h} label={`${WEEKDAY_KO[day]}요일 영업`} onChange={(v) => setDay(day, v ? { open: "10:00", close: "20:00" } : null)} />
-              {h ? (
+            <Row
+              key={day}
+              first={i === 0}
+              label={`${ko}요일`}
+              right={
                 <>
-                  <input type="time" style={s.time} value={h.open} step={1800} onChange={(e) => setDay(day, { ...h, open: e.target.value })} aria-label={`${WEEKDAY_KO[day]}요일 여는 시간`} />
-                  <span style={{ color: "var(--sub)" }}>~</span>
-                  <input type="time" style={s.time} value={h.close} step={1800} onChange={(e) => setDay(day, { ...h, close: e.target.value })} aria-label={`${WEEKDAY_KO[day]}요일 닫는 시간`} />
+                  {h ? times([h.open, h.close], (k, v) => setDay(day, { ...h, [k ? "close" : "open"]: v }), [`${ko}요일 여는 시간`, `${ko}요일 닫는 시간`]) : <span style={s.off}>휴무</span>}
+                  <Toggle on={!!h} label={`${ko}요일 영업`} onChange={(v) => setDay(day, v ? { open: "10:00", close: "20:00" } : null)} />
                 </>
-              ) : (
-                <span style={{ color: "var(--sub)", fontSize: 13.5 }}>휴무</span>
-              )}
-            </li>
+              }
+            />
           );
         })}
-      </ul>
+      </Group>
 
-      <div style={s.day}>
-        <b style={{ ...s.dayName, width: "auto" }}>점심시간</b>
-        <Toggle on={lunchOn} label="점심시간 사용" onChange={setLunchOn} />
-        {lunchOn ? (
-          <>
-            <input type="time" style={s.time} value={lunch.start} step={1800} onChange={(e) => setLunch({ ...lunch, start: e.target.value })} aria-label="점심 시작" />
-            <span style={{ color: "var(--sub)" }}>~</span>
-            <input type="time" style={s.time} value={lunch.end} step={1800} onChange={(e) => setLunch({ ...lunch, end: e.target.value })} aria-label="점심 끝" />
-          </>
-        ) : (
-          <span style={{ color: "var(--sub)", fontSize: 13.5 }}>없음</span>
-        )}
-      </div>
-
-      <div style={s.day}>
-        <b style={{ ...s.dayName, width: "auto" }}>베드 수 (같은 시간에 받는 손님 수)</b>
-        <span style={{ ...ui.row, marginLeft: "auto" }}>
-          <button type="button" style={ui.iconBtn} onClick={() => setCapacity(Math.max(1, Number(capacity) - 1))} aria-label="베드 수 줄이기"><Icon name="minus" size={16} /></button>
-          <b style={{ minWidth: 28, textAlign: "center", fontSize: 17 }}>{capacity}</b>
-          <button type="button" style={ui.iconBtn} onClick={() => setCapacity(Math.min(50, Number(capacity) + 1))} aria-label="베드 수 늘리기"><Icon name="plus" size={16} /></button>
-        </span>
-      </div>
+      <Group footer="점심시간에는 예약을 받지 않고, 같은 시간에는 베드 수만큼만 받아요.">
+        <Row
+          first
+          label="점심시간"
+          right={
+            <>
+              {lunchOn ? times([lunch.start, lunch.end], (k, v) => setLunch({ ...lunch, [k ? "end" : "start"]: v }), ["점심 시작", "점심 끝"]) : <span style={s.off}>없음</span>}
+              <Toggle on={lunchOn} label="점심시간 사용" onChange={setLunchOn} />
+            </>
+          }
+        />
+        <Row
+          label="베드 수"
+          sub="같은 시간에 받는 손님 수"
+          right={
+            <span style={s.stepper}>
+              <button type="button" style={s.stepBtn} onClick={() => setCapacity(Math.max(1, Number(capacity) - 1))} aria-label="베드 수 줄이기"><Icon name="minus" size={15} stroke={2.2} /></button>
+              <b style={s.stepNum}>{capacity}</b>
+              <button type="button" style={s.stepBtn} onClick={() => setCapacity(Math.min(50, Number(capacity) + 1))} aria-label="베드 수 늘리기"><Icon name="plus" size={15} stroke={2.2} /></button>
+            </span>
+          }
+        />
+      </Group>
 
       {error && <p role="alert" style={ui.err}>{error}</p>}
-      <button type="submit" style={{ ...ui.primary, alignSelf: "flex-end" }}>영업시간 저장</button>
+      <button type="submit" style={{ ...ui.primary, height: 44 }}>저장</button>
     </form>
   );
 }
 
+// ───────────── 매장 정보 (AI 상담 봇이 이 내용으로 안내해요) ─────────────
+
+function Info({ store, say, onDone }) {
+  const [f, setF] = useState({ phone: store.phone ?? "", address: store.address ?? "", parking_info: store.parking_info ?? "" });
+  const ch = (k) => (e) => setF({ ...f, [k]: e.target.value });
+
+  function submit(e) {
+    e.preventDefault();
+    if (report(saveStoreInfo(f), say, "매장 정보를 저장했어요.")) onDone();
+  }
+
+  return (
+    <form style={s.form} onSubmit={submit}>
+      <Group footer="AI 상담이 위치·주차·전화 문의에 이 내용으로 답해요.">
+        <div style={{ ...ui.pad, ...s.col }}>
+          <Field label="전화번호"><input style={ui.input} value={f.phone} onChange={ch("phone")} placeholder="02-000-0000" inputMode="tel" /></Field>
+          <Field label="주소 · 오시는 길"><input style={ui.input} value={f.address} onChange={ch("address")} placeholder="예: 서울 강남구 테헤란로 1, 3층" /></Field>
+          <Field label="주차 안내"><input style={ui.input} value={f.parking_info} onChange={ch("parking_info")} placeholder="예: 건물 지하주차장 1시간 무료" /></Field>
+        </div>
+      </Group>
+      <button type="submit" style={{ ...ui.primary, height: 44 }}>저장</button>
+    </form>
+  );
+}
+
+// ───────────── 1분 자동 세팅 ─────────────
+
+function Preset({ store, say, onDone }) {
+  const [industry, setIndustry] = useState(store.industry in TREATMENT_PRESETS ? store.industry : Object.keys(TREATMENT_PRESETS)[0]);
+  const [capacity, setCapacity] = useState(store.capacity);
+  const [replace, setReplace] = useState(true);
+  const preset = TREATMENT_PRESETS[industry];
+
+  function apply() {
+    if (report(applyPreset({ industry, replace, capacity }), say, replace ? `${INDUSTRY_LABEL[industry]} 시술 ${preset.length}종으로 세팅했어요.` : "업종과 베드 수를 저장했어요.")) onDone();
+  }
+
+  return (
+    <div style={s.form}>
+      <Group title="업종">
+        <div style={{ ...ui.pad, display: "flex", flexWrap: "wrap", gap: 6 }}>
+          {Object.keys(TREATMENT_PRESETS).map((k) => (
+            <button key={k} type="button" aria-pressed={k === industry} style={{ ...ui.plain, ...(k === industry ? { background: "var(--accent-btn)", color: "#fff" } : {}) }} onClick={() => setIndustry(k)}>{INDUSTRY_LABEL[k]}</button>
+          ))}
+        </div>
+      </Group>
+
+      <Group>
+        <Row
+          first
+          label="베드 수"
+          right={<Segmented label="베드 수" options={[1, 2, 3, 4, 5].map((n) => ({ key: n, label: String(n) }))} value={Number(capacity)} onChange={setCapacity} />}
+        />
+        <Row label="지금 시술표를 새 것으로 바꾸기" sub={replace ? "지금 시술은 숨겨지고, 지난 예약 기록은 남아요." : "시술표는 그대로 두고 업종·베드 수만 바꿔요."} right={<Toggle on={replace} label="시술표 바꾸기" onChange={setReplace} />} />
+      </Group>
+
+      <Group title={`채워질 시술 ${preset.length}종`}>
+        {preset.map((t, i) => (
+          <Row key={t.name} first={i === 0} label={t.name} sub={`${t.duration_min}분`} value={formatWon(t.price)} />
+        ))}
+      </Group>
+
+      <button type="button" style={{ ...ui.primary, height: 44 }} onClick={apply}>이대로 세팅하기</button>
+    </div>
+  );
+}
+
 const s = {
-  col: { display: "flex", flexDirection: "column", gap: 10 },
-  line: { display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 },
-
-  bigSwitch: { flex: "1 1 150px", minHeight: 76, display: "flex", flexDirection: "column", alignItems: "flex-start", justifyContent: "space-between", gap: 6, padding: 14, border: "2px solid var(--line)", borderRadius: 16, background: "var(--input)", color: "var(--text)", textAlign: "left" },
-  bigSwitchOn: { background: "#475569", borderColor: "#475569", color: "#fff" },
-  chips: { margin: 0, padding: 0, listStyle: "none", display: "flex", gap: 6, flexWrap: "wrap" },
-  chip: { display: "flex", alignItems: "center", gap: 4, padding: "5px 6px 5px 11px", borderRadius: 999, background: "var(--hover)", fontSize: 12.5, fontWeight: 600 },
-  chipX: { width: 22, height: 22, display: "flex", alignItems: "center", justifyContent: "center", border: "none", borderRadius: "50%", background: "transparent", color: "var(--sub)" },
-
-  holidays: { margin: 0, padding: 0, listStyle: "none", display: "flex", flexDirection: "column", gap: 4 },
-  holiday: { display: "flex", alignItems: "center", gap: 10, padding: "7px 10px", borderRadius: 10, background: "var(--hover)", fontSize: 13 },
-
-  treatments: { margin: 0, padding: 0, listStyle: "none", display: "flex", flexDirection: "column", gap: 6 },
-  treatment: { display: "flex", alignItems: "center", gap: 10, padding: "10px 12px", borderRadius: 12, background: "var(--win)", border: "1px solid var(--line)" },
-  tMeta: { margin: "2px 0 0", fontSize: 13, fontWeight: 600, color: "var(--accent)" },
-  tDesc: { margin: "3px 0 0", fontSize: 12.5, lineHeight: 1.45, color: "var(--sub)" },
-
-  days: { margin: 0, padding: 0, listStyle: "none", display: "flex", flexDirection: "column", gap: 6 },
-  day: { display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", minHeight: 40, padding: "4px 10px", borderRadius: 12, background: "var(--win)", border: "1px solid var(--line)" },
-  dayName: { width: 22, fontSize: 14.5 },
-  time: { height: 34, boxSizing: "border-box", padding: "0 8px", border: "1px solid var(--line)", borderRadius: 8, background: "var(--input)", color: "var(--text)", fontSize: 13.5, outline: "none" },
+  col: { display: "flex", flexDirection: "column", gap: 12 },
+  form: { display: "flex", flexDirection: "column", gap: 22 },
+  addRow: { display: "flex", gap: 8, padding: "10px 12px 10px 16px" },
+  times: { display: "inline-flex", alignItems: "center", gap: 6 },
+  time: { height: 32, boxSizing: "border-box", padding: "0 6px", border: "none", borderRadius: 8, background: "var(--hover)", color: "var(--text)", fontSize: 13.5, outline: "none", fontVariantNumeric: "tabular-nums" },
+  off: { fontSize: 14, color: "var(--sub)" },
+  stepper: { display: "inline-flex", alignItems: "center", borderRadius: 9, background: "var(--hover)" },
+  stepBtn: { width: 36, height: 32, display: "flex", alignItems: "center", justifyContent: "center", border: "none", borderRadius: 9, background: "transparent", color: "var(--text)" },
+  stepNum: { minWidth: 26, textAlign: "center", fontSize: 15, fontWeight: 650, fontVariantNumeric: "tabular-nums" },
 };

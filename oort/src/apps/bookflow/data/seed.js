@@ -53,6 +53,9 @@ export function buildSeed(now = new Date()) {
       closed_dates: [],
       open_on_holidays: false,
       phone: "02-000-0000",
+      address: null, // 오시는 길 (넣으면 상담 봇이 그대로 안내해요)
+      parking_info: null, // 주차 안내
+      timezone: "Asia/Seoul",
       tax_company_name: null,
       tax_business_reg_no: null,
       tax_invoice_email: null,
@@ -74,6 +77,7 @@ export function buildSeed(now = new Date()) {
   const pay = (n, p) => ({
     id: `pay-${n}`,
     method: "BANK_TRANSFER",
+    period_start: null,
     period_end: null,
     depositor_name: null,
     business_reg_no: null,
@@ -152,5 +156,56 @@ export function buildSeed(now = new Date()) {
     { id: "alert-1", store_id: active.id, session_id: "sample-session-1", message: "지난주에 받은 시술 후에 붉은기가 안 빠져요. 환불 받을 수 있나요?", acknowledged_at: null, created_at: ago(12) },
   ];
 
-  return { version: 1, seeded_at: now.toISOString(), stores, treatments, payments, reservations, leads, alerts };
+  // 샘플 상담의 실제 대화 내용 (AI 상담 화면의 말풍선)
+  let c = 0;
+  const talk = (i, startMin, lines) =>
+    lines.map(([role, content], k) => ({
+      id: `chat-${++c}`,
+      store_id: active.id,
+      session_id: `sample-session-${i}`,
+      role, // user = 손님, assistant = AI
+      content,
+      is_complaint: false,
+      created_at: ago(startMin - k),
+    }));
+  const chat_logs = [
+    ...talk(1, 14, [
+      ["user", "안녕하세요"],
+      ["assistant", `안녕하세요, ${active.name} AI 상담이에요. 무엇을 도와드릴까요?`],
+      ["user", "지난주에 받은 시술 후에 붉은기가 안 빠져요. 환불 받을 수 있나요?"],
+      ["assistant", `불편을 드려 정말 죄송합니다. 이 내용은 AI가 답변드리지 않고 ${active.name} 원장님께 바로 전달했어요. 확인 후 직접 연락드릴게요.`],
+      ["user", "강수빈이고 010-2000-2001 입니다"],
+      ["assistant", "남겨 주신 내용도 원장님께 함께 전달했어요. 확인 후 바로 연락드릴게요."],
+    ]),
+    ...talk(2, 60, [
+      ["user", `${mine[1].name} 가격이 얼마예요?`],
+      ["assistant", `${mine[1].name}은(는) 약 ${mine[1].duration_min}분 걸리고, 가격은 ${mine[1].price.toLocaleString("ko-KR")}원이에요. ${mine[1].description}`],
+      ["user", "토요일 오전에 가능한가요?"],
+      ["assistant", "토요일 오전은 10:00, 10:30, 11:00 이 비어 있어요. 원하시는 시간을 누르면 바로 예약으로 이어져요."],
+      ["user", "임채원 010-2000-2002 로 연락 주세요"],
+      ["assistant", "연락처 감사합니다. 필요하면 원장님이 직접 연락드릴게요."],
+    ]),
+    ...talk(3, 181, [
+      ["user", `처음 방문인데 ${mine[3].name} 전에 주의할 게 있나요?`],
+      ["assistant", `${mine[3].name}은(는) 특별한 주의사항이 등록되어 있지 않아요. 자세한 관리법은 시술 후 안내해 드려요.`],
+    ]),
+  ];
+  chat_logs[2].is_complaint = true;
+
+  // 샘플 알림톡 발송 기록 (예약 확정 안내가 나간 것처럼)
+  const notifications = reservations.slice(0, 6).map((r, i) => ({
+    id: `noti-${i + 1}`,
+    store_id: active.id,
+    reservation_id: r.id,
+    kind: "CONFIRMED",
+    ref_at: r.starts_at,
+    status: "SENT",
+    channel: "SIMULATED_ALIMTALK",
+    to_phone: r.customer_phone,
+    content: `[${active.name}] 예약이 확정되었습니다.`,
+    error: null,
+    created_at: r.created_at,
+  }));
+
+  return { version: 2, seeded_at: now.toISOString(), stores, treatments, payments, reservations, leads, alerts, chat_logs, notifications, cards: [] };
 }

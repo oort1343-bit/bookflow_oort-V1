@@ -1,21 +1,28 @@
 import { useState } from "react";
-import { useBookflow, currentStore, logout, resetDemo, setSite, DEFAULT_SITE } from "./data/db.js";
+import { useBookflow, currentStore, logout, resetDemo, saveSettings, DEFAULT_SITE } from "./data/db.js";
 import { DEMO_EMAIL } from "./data/seed.js";
 
 // ⚙️ 설정 앱 안에 들어가는 "예약 관리" 칸
-// 로그인 상태 / 손님 예약 링크에 쓰는 웹사이트 주소 / 임시데이터 초기화
+// 로그인 상태 / 손님 예약 링크에 쓰는 웹사이트 주소 / 구독료 입금 계좌 / 임시데이터 초기화
 
 export default function SettingsSection() {
   const state = useBookflow();
   const store = currentStore(state);
-  const [site, setSiteText] = useState(state.site);
+  const [site, setSiteText] = useState(state.settings.site);
+  const [bank, setBank] = useState({ bank_name: state.settings.bank_name, bank_account: state.settings.bank_account, bank_holder: state.settings.bank_holder });
   const [msg, setMsg] = useState(null);
   const [askReset, setAskReset] = useState(false);
 
   function saveSite(e) {
     e.preventDefault();
-    const res = setSite(site);
+    const res = saveSettings({ site });
     setMsg(res.ok ? { ok: true, text: "저장했어요." } : { ok: false, text: res.error });
+  }
+
+  function saveBank(e) {
+    e.preventDefault();
+    const res = saveSettings(bank);
+    setMsg(res.ok ? { ok: true, text: "입금 계좌를 저장했어요." } : { ok: false, text: res.error });
   }
 
   function reset() {
@@ -46,7 +53,18 @@ export default function SettingsSection() {
           <input id="bookflow-site" style={s.input} value={site} onChange={(e) => setSiteText(e.target.value)} placeholder={DEFAULT_SITE} />
           <button type="submit" style={s.btn}>저장</button>
         </div>
-        <span style={s.sub}>[예약 링크 복사]를 누르면 이 주소 뒤에 /book/매장코드 가 붙어요.</span>
+        <span style={s.sub}>예약 링크와 QR 코드에 이 주소 뒤로 /book/매장코드 가 붙어요.</span>
+      </form>
+
+      <form style={s.field} onSubmit={saveBank}>
+        <span style={s.label}>구독료 입금 계좌</span>
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+          <input aria-label="은행" style={{ ...s.input, flex: "1 1 90px" }} value={bank.bank_name} onChange={(e) => setBank({ ...bank, bank_name: e.target.value })} placeholder="은행" />
+          <input aria-label="계좌번호" style={{ ...s.input, flex: "2 1 160px" }} value={bank.bank_account} onChange={(e) => setBank({ ...bank, bank_account: e.target.value })} placeholder="계좌번호" />
+          <input aria-label="예금주" style={{ ...s.input, flex: "1 1 90px" }} value={bank.bank_holder} onChange={(e) => setBank({ ...bank, bank_holder: e.target.value })} placeholder="예금주" />
+          <button type="submit" style={s.btn}>저장</button>
+        </div>
+        <span style={s.sub}>원장님이 [구독·결제]에서 계좌이체로 연장할 때 이 계좌가 안내돼요.</span>
       </form>
 
       <div style={s.line}>

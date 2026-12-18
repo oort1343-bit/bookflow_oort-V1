@@ -24,7 +24,7 @@ export default function Login() {
   }
 
   return (
-    <div style={s.page}>
+    <div className="bf bf-rise" style={s.page}>
       <form style={s.card} onSubmit={submit}>
         <span style={s.logo}><Icon name="calendar" size={30} /></span>
         <h1 style={ui.h1}>예약 관리</h1>
@@ -44,10 +44,10 @@ export default function Login() {
 
         <div style={s.demo}>
           <p style={s.demoText}>
-            <b>지금은 임시데이터 모드예요.</b><br />
-            테스트 계정 {DEMO_EMAIL} / {DEMO_PASSWORD}
+            임시데이터 모드 · 테스트 계정<br />
+            {DEMO_EMAIL} / {DEMO_PASSWORD}
           </p>
-          <button type="button" style={ui.ghost} onClick={useDemo}>테스트 계정으로 바로 시작</button>
+          <button type="button" style={ui.tinted} onClick={useDemo}>테스트 계정으로 바로 시작</button>
         </div>
       </form>
     </div>
@@ -56,8 +56,8 @@ export default function Login() {
 
 const s = {
   page: { flex: 1, minHeight: 0, overflowY: "auto", display: "flex", alignItems: "center", justifyContent: "center", padding: 24, boxSizing: "border-box" },
-  card: { width: "100%", maxWidth: 380, display: "flex", flexDirection: "column", alignItems: "center", gap: 12, padding: 28, borderRadius: 22, background: "var(--side)", border: "1px solid var(--line)" },
-  logo: { width: 60, height: 60, display: "flex", alignItems: "center", justifyContent: "center", borderRadius: 18, background: "linear-gradient(145deg, #2563eb, #4f46e5)", color: "#fff", boxShadow: "0 8px 20px rgba(37,99,235,0.35)" },
-  demo: { width: "100%", boxSizing: "border-box", marginTop: 6, display: "flex", flexDirection: "column", gap: 10, padding: 14, borderRadius: 14, background: "var(--accent-soft)" },
-  demoText: { margin: 0, fontSize: 12.5, lineHeight: 1.6, color: "var(--text)" },
+  card: { width: "100%", maxWidth: 340, display: "flex", flexDirection: "column", alignItems: "center", gap: 14 },
+  logo: { width: 60, height: 60, display: "flex", alignItems: "center", justifyContent: "center", borderRadius: 16, background: "linear-gradient(145deg, #2563eb, #4f46e5)", color: "#fff", marginBottom: 2 },
+  demo: { width: "100%", boxSizing: "border-box", marginTop: 10, display: "flex", flexDirection: "column", gap: 10, paddingTop: 16, borderTop: "1px solid var(--line)" },
+  demoText: { margin: 0, fontSize: 12.5, lineHeight: 1.6, color: "var(--sub)", textAlign: "center" },
 };

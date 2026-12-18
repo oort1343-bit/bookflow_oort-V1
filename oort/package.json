@@ -12,7 +12,8 @@
     "dist": "vite build && electron-builder --win portable"
   },
   "dependencies": {
-    "@googleapis/drive": "^27.1.0"
+    "@googleapis/drive": "^27.1.0",
+    "qrcode": "^1.5.4"
   },
   "devDependencies": {
     "@types/react": "^19.3.0",

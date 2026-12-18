@@ -1,0 +1,63 @@
+/* 🎬 예약 관리 앱의 움직임(애니메이션)과 눌림 효과
+   속도·세기를 바꾸고 싶으면 여기 숫자만 고치면 돼요.
+   컴퓨터 설정에서 "동작 줄이기"를 켠 사람에게는 움직임이 꺼져요. */
+
+.bf {
+  --ease: cubic-bezier(0.22, 1, 0.36, 1); /* 애플식 부드러운 감속 */
+  --spring: cubic-bezier(0.34, 1.4, 0.64, 1); /* 살짝 튕기는 느낌 */
+  -webkit-font-smoothing: antialiased;
+  letter-spacing: -0.01em;
+}
+
+/* 화면이 나타날 때: 살짝 떠오르며 선명해짐 */
+@keyframes bf-rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+@keyframes bf-fade { from { opacity: 0; } to { opacity: 1; } }
+/* 안쪽 화면으로 들어갈 때(오른쪽에서) / 뒤로 나올 때(왼쪽에서) */
+@keyframes bf-push { from { opacity: 0; transform: translateX(28px); } to { opacity: 1; transform: none; } }
+@keyframes bf-pull { from { opacity: 0; transform: translateX(-28px); } to { opacity: 1; transform: none; } }
+/* 창·말풍선이 톡 나타남 */
+@keyframes bf-pop { from { opacity: 0; transform: scale(0.94); } to { opacity: 1; transform: none; } }
+@keyframes bf-toast { from { opacity: 0; transform: translate(-50%, 14px) scale(0.96); } to { opacity: 1; transform: translate(-50%, 0); } }
+@keyframes bf-dot { 0%, 60%, 100% { opacity: 0.25; transform: translateY(0); } 30% { opacity: 1; transform: translateY(-3px); } }
+
+.bf-rise { animation: bf-rise 0.42s var(--ease) both; }
+.bf-fade { animation: bf-fade 0.3s ease both; }
+.bf-push { animation: bf-push 0.36s var(--ease) both; }
+.bf-pull { animation: bf-pull 0.36s var(--ease) both; }
+.bf-pop { animation: bf-pop 0.3s var(--spring) both; }
+.bf-toast { animation: bf-toast 0.34s var(--spring) both; }
+
+/* 목록이 위에서부터 차례로 나타남 */
+.bf-stagger > * { animation: bf-rise 0.42s var(--ease) both; }
+.bf-stagger > *:nth-child(1) { animation-delay: 0.02s; }
+.bf-stagger > *:nth-child(2) { animation-delay: 0.06s; }
+.bf-stagger > *:nth-child(3) { animation-delay: 0.1s; }
+.bf-stagger > *:nth-child(4) { animation-delay: 0.14s; }
+.bf-stagger > *:nth-child(5) { animation-delay: 0.18s; }
+.bf-stagger > *:nth-child(6) { animation-delay: 0.22s; }
+.bf-stagger > *:nth-child(n + 7) { animation-delay: 0.26s; }
+
+/* 버튼: 올리면 살짝 밝아지고, 누르면 살짝 작아짐 */
+.bf button { transition: transform 0.18s var(--ease), background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease, opacity 0.2s ease, box-shadow 0.2s ease, filter 0.2s ease; }
+.bf button:not(:disabled):hover { filter: brightness(0.97); }
+.bf button:not(:disabled):active { transform: scale(0.96); filter: brightness(0.93); }
+.bf button:disabled { opacity: 0.4; cursor: default; }
+.bf button:focus-visible, .bf input:focus-visible, .bf select:focus-visible, .bf textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.bf input, .bf select, .bf textarea { transition: border-color 0.2s ease, box-shadow 0.2s ease; }
+.bf input:focus, .bf select:focus, .bf textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+
+/* 줄(행) 버튼: 누르면 배경이 살짝 어두워짐 (아이폰 설정처럼) */
+.bf .bf-row:not(:disabled):hover { background: var(--hover); filter: none; }
+.bf .bf-row:not(:disabled):active { transform: none; background: var(--line); filter: none; }
+
+/* AI 가 답을 쓰는 중 … */
+.bf-typing span { display: inline-block; width: 6px; height: 6px; margin: 0 2px; border-radius: 50%; background: currentColor; animation: bf-dot 1.2s infinite; }
+.bf-typing span:nth-child(2) { animation-delay: 0.15s; }
+.bf-typing span:nth-child(3) { animation-delay: 0.3s; }
+
+@media (prefers-reduced-motion: reduce) {
+  .bf *, .bf { animation-duration: 0.01ms !important; animation-delay: 0s !important; transition-duration: 0.01ms !important; }
+}
+
+/* 목록 줄은 둥근 상자 안에 있어서, 키보드 초점 테두리를 안쪽으로 그려요 */
+.bf .bf-row:focus-visible { outline-offset: -2px; }
