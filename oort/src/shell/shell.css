@@ -1,0 +1,47 @@
+/* 🌌 Oort 바깥 틀(인트로, 홈 화면)의 움직임 */
+
+/* 인트로: 글자와 버튼이 나타나는 움직임 */
+@keyframes oortIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+@keyframes oortLate { 0%, 60% { opacity: 0; transform: translateY(8px); } 100% { opacity: 1; transform: none; } }
+.oort-in { animation: oortIn 1.2s ease-out both; }
+.oort-late { animation: oortLate 2.6s ease-out both; }
+
+/* 인트로: 별 반짝임, 궤도 흔들림(±7도), 은하 회전, 별똥별 */
+@keyframes tw { 50% { opacity: 0.15; } }
+@keyframes rock { from { transform: rotate(-7deg); } to { transform: rotate(7deg); } }
+@keyframes spin { to { transform: rotate(360deg); } }
+@keyframes shoot { 0% { opacity: 0; transform: translate(0, 0); } 2% { opacity: 1; } 10%, 100% { opacity: 0; transform: translate(-460px, 270px); } }
+.tw { animation: tw 3.2s ease-in-out infinite; }
+.orbits { transform-box: view-box; transform-origin: 640px 400px; animation: rock 60s ease-in-out infinite alternate; }
+.gal { transform-box: fill-box; transform-origin: center; animation: spin 90s linear infinite; }
+.shoot { opacity: 0; animation: shoot 9s ease-out infinite; }
+
+/* 홈 화면: 천천히 떠다니는 색 덩어리 (색은 theme.css 의 --blob1~4) */
+@keyframes d1 { to { transform: translate(260px, 140px) scale(1.15); } }
+@keyframes d2 { to { transform: translate(-240px, -120px) scale(1.1); } }
+@keyframes d3 { to { transform: translate(-180px, 160px) scale(0.9); } }
+@keyframes d4 { to { transform: translate(200px, -150px) scale(1.2); } }
+.home-bg { position: absolute; inset: 0; overflow: hidden; background: var(--home-bg); transition: background 0.4s; }
+.blob { position: absolute; border-radius: 50%; filter: blur(90px); aspect-ratio: 1; }
+.b1 { left: -16%; top: -32%; width: 70%; background: var(--blob1); opacity: 0.9; animation: d1 19s ease-in-out infinite alternate; }
+.b2 { left: 48%; top: 35%; width: 67%; background: var(--blob2); opacity: 0.9; animation: d2 23s ease-in-out infinite alternate; }
+.b3 { left: 60%; top: -40%; width: 55%; background: var(--blob3); opacity: 0.9; animation: d3 27s ease-in-out infinite alternate; }
+.b4 { left: 6%; top: 52%; width: 50%; background: var(--blob4); opacity: 0.75; animation: d4 21s ease-in-out infinite alternate; }
+
+/* 앱 창이 열릴 때 살짝 커지면서 나타나기 */
+@keyframes pop { from { opacity: 0; transform: scale(0.96); } to { opacity: 1; transform: none; } }
+.pop { animation: pop 0.25s ease-out both; }
+
+/* 홈 화면 인사말: 위아래로 둥둥 + 바뀔 때 흐릿하게 나타나기 */
+@keyframes bob { 50% { transform: translateY(-12px); } }
+@keyframes greetIn { from { opacity: 0; filter: blur(6px); transform: translateY(8px); } to { opacity: 1; filter: none; transform: none; } }
+.bob { animation: bob 6s ease-in-out infinite; }
+.greet-in { animation: greetIn 0.9s ease-out both; }
+
+/* 화면 움직임 줄이기 설정을 켠 사람에게는 움직임 끄기 */
+@media (prefers-reduced-motion: reduce) {
+  .tw, .orbits, .gal, .shoot, .b1, .b2, .b3, .b4, .bob { animation: none; }
+}
+
+/* Oort. 글자 (맥에서는 애플 글꼴, 윈도우에서는 비슷한 Inter) */
+.oort-word { font-family: -apple-system, "SF Pro Display", "Inter", "Segoe UI Variable Display", "Segoe UI", sans-serif; font-weight: 600; }
