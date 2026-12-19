@@ -47,6 +47,18 @@ export default function SettingsSection() {
         {state.session.loggedIn && <button style={s.btn} onClick={logout}>로그아웃</button>}
       </div>
 
+      <div style={s.line}>
+        <span>
+          화면 모드
+          <span style={s.sub}>오르트 = 깔끔한 기본 화면 · 쉬운 모드 = 설명이 많고 버튼이 큰 화면</span>
+        </span>
+        <span style={{ display: "flex", gap: 6 }}>
+          {[["oort", "오르트"], ["easy", "쉬운 모드"]].map(([key, label]) => (
+            <button key={key} aria-pressed={state.settings.mode === key} style={{ ...s.btn, ...(state.settings.mode === key ? { background: "var(--accent-btn)", borderColor: "var(--accent-btn)", color: "#fff" } : {}) }} onClick={() => saveSettings({ mode: key })}>{label}</button>
+          ))}
+        </span>
+      </div>
+
       <form style={s.field} onSubmit={saveSite}>
         <label style={s.label} htmlFor="bookflow-site">손님 예약 링크에 쓰는 웹사이트 주소</label>
         <div style={{ display: "flex", gap: 8 }}>

@@ -1,24 +1,31 @@
 import { useEffect, useState } from "react";
 import QRCode from "qrcode";
 import Icon from "../../shared/Icon.jsx";
-import { useBookflow, selectStore, logout, bookingUrl, reservationsOn, paymentsOf, cardOf, runNotifications, runBilling } from "./data/db.js";
+import { useBookflow, selectStore, logout, bookingUrl, reservationsOn, paymentsOf, cardOf, runNotifications, runBilling, saveSettings } from "./data/db.js";
 import { resolveAccess, expiryStage } from "./data/rules.js";
 import { formatDay, localDate } from "./data/time.js";
-import { Modal, StatusBadge, ddayText, useToast, ui, AMBER } from "./ui.jsx";
+import { Modal, Segmented, StatusBadge, ddayText, useToast, ui, AMBER } from "./ui.jsx";
 import Today from "./Today.jsx";
 import Leads from "./Leads.jsx";
 import StoreSettings from "./StoreSettings.jsx";
 import Billing from "./Billing.jsx";
 import Lab from "./Lab.jsx";
+import EasyToday from "./easy/Today.jsx";
+import EasyLeads from "./easy/Leads.jsx";
+import EasyStoreSettings from "./easy/StoreSettings.jsx";
+import EasyBilling from "./easy/Billing.jsx";
 
 // 🧭 예약 관리 본 화면 틀: 왼쪽 메뉴 + 오른쪽 내용
+// 화면 모양은 두 가지예요. 왼쪽 메뉴 아래 스위치로 언제든 바꿔요.
+//   오르트    : 깔끔한 기본 화면 (Today.jsx 등)
+//   쉬운 모드 : 설명이 많고 버튼이 큰 화면 (easy/ 폴더). 기능과 데이터는 똑같아요.
 // 구독이 잠기면(유예·만료) 내용 위에 연장 안내 카드가 떠요. [구독·결제]와 개발자용 메뉴는 항상 열려 있어요.
 
 const TABS = [
-  { key: "today", label: "예약", icon: "calendar", Screen: Today },
-  { key: "leads", label: "AI 상담", icon: "chat", Screen: Leads },
-  { key: "settings", label: "매장 설정", icon: "sliders", Screen: StoreSettings },
-  { key: "billing", label: "구독·결제", icon: "card", Screen: Billing },
+  { key: "today", label: "예약", icon: "calendar", Screen: Today, Easy: EasyToday },
+  { key: "leads", label: "AI 상담", icon: "chat", Screen: Leads, Easy: EasyLeads },
+  { key: "settings", label: "매장 설정", icon: "sliders", Screen: StoreSettings, Easy: EasyStoreSettings },
+  { key: "billing", label: "구독·결제", icon: "card", Screen: Billing, Easy: EasyBilling },
 ];
 // 개발자용 메뉴. 시판용에서 빼려면 이 목록을 비우면 돼요:  const DEV_TABS = [];
 const DEV_TABS = [{ key: "lab", label: "챗봇 실험", icon: "code", Screen: Lab }];
@@ -50,14 +57,20 @@ export default function Shell({ store }) {
   const autoPay = store.billing_method === "TOSS_BILLING" && !!cardOf(db, store.id);
 
   const locked = !access.admin && !ALWAYS_OPEN.includes(tab);
-  const Screen = [...TABS, ...DEV_TABS].find((t) => t.key === tab).Screen;
+  const easy = settings.mode === "easy";
+  const current = [...TABS, ...DEV_TABS].find((t) => t.key === tab);
+  const Screen = (easy && current.Easy) || current.Screen;
+  const setMode = (mode) => {
+    saveSettings({ mode });
+    say(mode === "easy" ? "쉬운 모드로 바꿨어요." : "오르트 모드로 바꿨어요.");
+  };
   const url = bookingUrl(store, settings.site);
 
   const navBtn = (t) => {
     const on = t.key === tab;
     const n = counts[t.key];
     return (
-      <button key={t.key} style={{ ...s.navBtn, ...(on ? s.navOn : {}) }} onClick={() => setTab(t.key)} aria-current={on ? "page" : undefined}>
+      <button key={t.key} style={{ ...s.navBtn, ...(easy ? s.navBig : {}), ...(on ? s.navOn : {}) }} onClick={() => setTab(t.key)} aria-current={on ? "page" : undefined}>
         <Icon name={t.icon} size={18} stroke={on ? 2 : 1.7} />
         <span style={{ flex: 1 }}>{t.label}</span>
         {n > 0 && <span style={{ ...s.count, ...(t.key === "leads" ? { background: AMBER, color: "#fff" } : {}) }}>{n}</span>}
@@ -83,6 +96,10 @@ export default function Shell({ store }) {
         )}
 
         <div style={s.sideBottom}>
+          <div style={s.mode}>
+            <span style={s.navTitle}>화면 모드</span>
+            <Segmented label="화면 모드" value={easy ? "easy" : "oort"} onChange={setMode} options={[{ key: "oort", label: "오르트" }, { key: "easy", label: "쉬운 모드" }]} />
+          </div>
           <button style={s.small} onClick={() => setShowLink(true)}><Icon name="link" size={15} /> 예약 링크 · QR</button>
           <button style={s.small} onClick={() => selectStore(null)}><Icon name="swap" size={15} /> 매장 바꾸기</button>
           <button style={s.small} onClick={logout}><Icon name="logout" size={15} /> 로그아웃</button>
@@ -92,8 +109,8 @@ export default function Shell({ store }) {
       <main style={s.main}>
         {tab !== "billing" && <ExpiryBanner access={access} pendingBank={pendingBank} autoPay={autoPay} onRenew={() => setTab("billing")} />}
         <div style={s.body}>
-          <div key={tab} className="bf-rise" style={s.screen} inert={locked}>
-            <Screen store={store} access={access} say={say} goTab={setTab} />
+          <div key={`${tab}-${easy}`} className="bf-rise" style={s.screen} inert={locked}>
+            <Screen store={store} access={access} say={say} goTab={setTab} onLink={() => setShowLink(true)} />
           </div>
           {locked && <LockCard access={access} onRenew={() => setTab("billing")} />}
         </div>
@@ -215,10 +232,12 @@ const s = {
   nav: { display: "flex", flexDirection: "column", gap: 2 },
   navTitle: { padding: "0 10px 4px", fontSize: 11.5, fontWeight: 600, color: "var(--sub)" },
   navBtn: { height: 38, display: "flex", alignItems: "center", gap: 10, padding: "0 10px", border: "none", borderRadius: 9, background: "transparent", color: "var(--text)", fontSize: 14, fontWeight: 500, textAlign: "left" },
+  navBig: { height: 46, fontSize: 15.5 },
   navOn: { background: "var(--accent-soft)", color: "var(--accent)", fontWeight: 650 },
   count: { minWidth: 20, height: 20, boxSizing: "border-box", padding: "0 6px", display: "flex", alignItems: "center", justifyContent: "center", borderRadius: 999, background: "var(--hover)", color: "var(--sub)", fontSize: 11.5, fontWeight: 650, fontVariantNumeric: "tabular-nums" },
 
   sideBottom: { marginTop: "auto", display: "flex", flexDirection: "column", gap: 1 },
+  mode: { display: "flex", flexDirection: "column", alignItems: "stretch", gap: 2, marginBottom: 10 },
   small: { height: 32, display: "flex", alignItems: "center", gap: 9, padding: "0 10px", border: "none", borderRadius: 8, background: "transparent", color: "var(--sub)", fontSize: 13, fontWeight: 500, textAlign: "left" },
 
   main: { position: "relative", flex: 1, minWidth: 0, minHeight: 0, display: "flex", flexDirection: "column" },

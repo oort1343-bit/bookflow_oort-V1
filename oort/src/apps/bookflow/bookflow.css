@@ -61,3 +61,18 @@
 
 /* 목록 줄은 둥근 상자 안에 있어서, 키보드 초점 테두리를 안쪽으로 그려요 */
 .bf .bf-row:focus-visible { outline-offset: -2px; }
+
+/* 매장 설정의 큰 글자 타일: 상자 없이 천천히 떠 있어요 */
+@keyframes bf-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }
+@keyframes bf-shine { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+.bf .bf-tile { transition: background-color 0.3s ease, box-shadow 0.3s ease, transform 0.18s var(--ease); }
+.bf .bf-tile:not(:disabled):hover { background: var(--side); filter: none; }
+.bf .bf-tile:not(:disabled):active { transform: scale(0.98); filter: none; }
+.bf-tile-in { animation: bf-float 7s ease-in-out infinite; }
+.bf-tile:nth-child(2) .bf-tile-in { animation-delay: -1.8s; }
+.bf-tile:nth-child(3) .bf-tile-in { animation-delay: -3.6s; }
+.bf-tile:nth-child(4) .bf-tile-in { animation-delay: -5.2s; }
+.bf-tile:hover .bf-tile-in { animation-play-state: paused; }
+.bf-tile-bar { width: 34px; background: linear-gradient(90deg, var(--accent-btn), var(--accent-soft), var(--accent-btn)); background-size: 200% 100%; animation: bf-shine 5s linear infinite; transition: width 0.45s var(--ease); }
+.bf-tile:hover .bf-tile-bar, .bf-tile:focus-visible .bf-tile-bar { width: 72%; }
+@media (prefers-reduced-motion: reduce) { .bf-tile-in, .bf-tile-bar { animation: none; } }

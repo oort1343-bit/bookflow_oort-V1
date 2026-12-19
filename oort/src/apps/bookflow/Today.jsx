@@ -156,7 +156,7 @@ export default function Today({ store, say, goTab }) {
 
 // ───────────── 달력 (날짜마다 예약 수가 보여요) ─────────────
 
-function MonthCalendar({ store, date, today, counts, onPick, onClose }) {
+export function MonthCalendar({ store, date, today, counts, onPick, onClose }) {
   const [month, setMonth] = useState(date.slice(0, 7)); // "2026-12"
   const box = useRef(null);
 

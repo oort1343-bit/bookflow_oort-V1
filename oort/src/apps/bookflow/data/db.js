@@ -19,7 +19,8 @@ const SESSION_KEY = "bookflow.v4.session";
 const SETTINGS_KEY = "bookflow.v4.settings";
 export const DEFAULT_SITE = "http://localhost:3000";
 // 앱 설정: 손님 예약 링크에 쓰는 웹사이트 주소 + 무통장 입금 안내 계좌
-const DEFAULT_SETTINGS = { site: DEFAULT_SITE, bank_name: "", bank_account: "", bank_holder: "" };
+// mode: 화면 모양. "oort" = 오르트(깔끔한 기본 화면), "easy" = 쉬운 모드(설명이 많고 버튼이 큰 화면)
+const DEFAULT_SETTINGS = { site: DEFAULT_SITE, bank_name: "", bank_account: "", bank_holder: "", mode: "oort" };
 
 function readJson(key) {
   try {
@@ -139,6 +140,7 @@ export function saveSettings(input) {
     bank_name: text(input.bank_name ?? state.settings.bank_name, 20),
     bank_account: text(input.bank_account ?? state.settings.bank_account, 30),
     bank_holder: text(input.bank_holder ?? state.settings.bank_holder, 30),
+    mode: (input.mode ?? state.settings.mode) === "easy" ? "easy" : "oort",
   };
   localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
   emit({ settings });
@@ -225,6 +227,26 @@ export function resolveLead(leadId) {
     ...db,
     leads: db.leads.map((l) => (l.id === leadId ? { ...l, status: "RESOLVED" } : l)),
     alerts: db.alerts.map((a) => (a.store_id === store.id && a.session_id === lead.session_id ? { ...a, acknowledged_at: a.acknowledged_at || now } : a)),
+  });
+  return ok();
+}
+
+// 원장님이 대화창에서 직접 답장 보내기
+// (임시데이터 전용) 실제 손님에게는 전달되지 않고, 이 대화 기록에만 남아요.
+export function sendOwnerReply(leadId, message) {
+  const { store, error } = openStore();
+  if (error) return fail(error);
+  const content = text(message, 500);
+  if (!content) return fail("보낼 내용을 입력해 주세요.");
+  const db = state.db;
+  const lead = db.leads.find((l) => l.id === leadId && l.store_id === store.id);
+  if (!lead) return fail("상담을 찾지 못했어요.");
+  const now = nowIso();
+  const log = { id: newId("chat"), store_id: store.id, session_id: lead.session_id, role: "owner", content, is_complaint: false, created_at: now };
+  saveDb({
+    ...db,
+    chat_logs: [...db.chat_logs, log],
+    leads: db.leads.map((l) => (l.id === leadId ? { ...l, message_count: l.message_count + 1, last_message_at: now } : l)),
   });
   return ok();
 }

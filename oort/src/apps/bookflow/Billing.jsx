@@ -8,7 +8,7 @@ import { Field, Group, Header, Modal, Row, StatusBadge, Summary, Toggle, ddayTex
 // 잠금(유예·만료) 상태에서도 이 화면은 항상 열려 있어요.
 
 const PAY_STATUS = { PAID: "결제 완료", PENDING: "입금 대기", FAILED: "결제 실패", CANCELED: "취소", REFUNDED: "환불" };
-const NOTI_KIND = {
+export const NOTI_KIND = {
   CONFIRMED: "예약 확정 안내",
   REMIND_D1: "방문 하루 전 리마인드",
   REMIND_2H: "방문 2시간 전 리마인드",
@@ -132,7 +132,7 @@ export default function Billing({ store, access, say }) {
 }
 
 // 입금 계좌 한 줄 (설정 앱에서 입력한 계좌)
-function BankAccount({ settings, say, first }) {
+export function BankAccount({ settings, say, first }) {
   const has = settings.bank_name && settings.bank_account;
   async function copy() {
     try {
@@ -150,7 +150,7 @@ function BankAccount({ settings, say, first }) {
 }
 
 // 카드 등록·변경 (모의)
-function CardForm({ card, say, onClose }) {
+export function CardForm({ card, say, onClose }) {
   const [company, setCompany] = useState(card?.card_company ?? CARD_COMPANIES[0]);
   const [number, setNumber] = useState("");
   const [error, setError] = useState(null);
