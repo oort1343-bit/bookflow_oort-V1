@@ -117,7 +117,8 @@ export function pickSuperlative(kind, treatments) {
     const pool = kind === "CHEAPEST" || kind === "PRICIEST" ? treatments.filter((x) => x.price > 0) : treatments;
     if (!pool.length)
         return [];
-    const val = (x) => (kind === "CHEAPEST" || kind === "PRICIEST" ? x.price : x.duration_min);
+    // 범위 가격: 가장 싼 건 최소 가격, 가장 비싼 건 최대 가격 기준
+    const val = (x) => kind === "CHEAPEST" ? x.price : kind === "PRICIEST" ? Math.max(x.price, x.price_max ?? 0) : x.duration_min;
     const best = kind === "CHEAPEST" || kind === "SHORTEST" ? Math.min(...pool.map(val)) : Math.max(...pool.map(val));
     return pool.filter((x) => val(x) === best);
 }

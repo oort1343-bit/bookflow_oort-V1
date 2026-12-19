@@ -131,7 +131,7 @@ export function Thread({ store, lead, say }) {
       {urgent && (
         <div className="bf-rise" role="alert" style={s.urgent}>
           <span style={{ flex: 1 }}>
-            <b style={{ fontWeight: 650 }}>원장님 확인이 필요해요</b>
+            <b style={{ fontWeight: 650 }}>직접 확인이 필요해요</b>
             <span style={s.urgentSub}>민감한 문의라 AI가 답변을 멈췄어요. 연락한 뒤 눌러 주세요.</span>
           </span>
           <button style={{ ...ui.primary, height: 36, background: AMBER }} onClick={() => report(resolveLead(lead.id), say, "확인 완료로 처리했어요.")}>확인 완료</button>
@@ -157,7 +157,7 @@ export function Thread({ store, lead, say }) {
           return (
             <div key={m.id} className={i >= logs.length - 1 ? "bf-rise" : undefined} style={{ display: "flex", flexDirection: "column", flex: "none" }}>
               {newDay && <p style={s.dayMark}>{dayMark(m.created_at)}</p>}
-              {first && mine && <p style={{ ...s.who, textAlign: "right" }}>{owner ? "원장님" : "AI"}</p>}
+              {first && mine && <p style={{ ...s.who, textAlign: "right" }}>{owner ? "관리자" : "AI"}</p>}
               <div style={{ ...s.line, justifyContent: mine ? "flex-end" : "flex-start", marginTop: first ? (mine ? 2 : 10) : 2 }}>
                 {!mine && <span style={s.miniSlot}>{last && <Avatar lead={lead} size={26} />}</span>}
                 {mine && last && <span style={s.time}>{localTime(m.created_at)}</span>}

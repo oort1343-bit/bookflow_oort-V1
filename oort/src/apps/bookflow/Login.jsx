@@ -4,7 +4,7 @@ import { login } from "./data/db.js";
 import { DEMO_EMAIL, DEMO_PASSWORD } from "./data/seed.js";
 import { ui } from "./ui.jsx";
 
-// 🔑 원장님 로그인
+// 🔑 관리자 로그인
 export default function Login() {
   const [id, setId] = useState("");
   const [pw, setPw] = useState("");
@@ -28,7 +28,7 @@ export default function Login() {
       <form style={s.card} onSubmit={submit}>
         <span style={s.logo}><Icon name="calendar" size={30} /></span>
         <h1 style={ui.h1}>예약 관리</h1>
-        <p style={{ ...ui.sub, textAlign: "center" }}>원장님 계정으로 로그인해 주세요.</p>
+        <p style={{ ...ui.sub, textAlign: "center" }}>관리자 계정으로 로그인해 주세요.</p>
 
         <label style={{ ...ui.field, width: "100%" }}>
           <span style={ui.label}>아이디 (이메일)</span>

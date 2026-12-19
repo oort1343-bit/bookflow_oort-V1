@@ -56,6 +56,12 @@ export function dayStatus(store, date) {
   return store.business_hours[weekdayOf(date)] ? "OPEN" : "CLOSED_WEEKLY";
 }
 
+// 그 날(요일)에 동시에 받을 수 있는 손님 수. 요일별 값이 있으면 그것, 없으면 매장 기본값이에요.
+export function capacityOn(store, date) {
+  const c = store.business_hours[weekdayOf(date)]?.capacity;
+  return typeof c === "number" && c >= 1 ? c : store.capacity;
+}
+
 // 데스크(전화·방문) 예약용 시간 칸. 손님 예약창과 달리 지난 시간·임박한 시간도 고를 수 있어요.
 //   busy: 그 날 확정 예약들 [{ starts_at, ends_at }]
 export function deskSlots(store, durationMin, date, busy) {
@@ -75,7 +81,7 @@ export function deskSlots(store, durationMin, date, busy) {
     const end = start + durationMin * 60000;
     let reason = null;
     if (hasLunch && m < lunchE && m + durationMin > lunchS) reason = "LUNCH";
-    else if (intervals.filter(([s, e]) => s < end && e > start).length >= store.capacity) reason = "FULL";
+    else if (intervals.filter(([s, e]) => s < end && e > start).length >= capacityOn(store, date)) reason = "FULL";
     slots.push({ time, starts_at: new Date(start).toISOString(), available: !reason, reason });
   }
   return slots;

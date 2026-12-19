@@ -33,6 +33,11 @@ export function bookingDates(store, now = new Date()) {
         return { date, status: dayStatus(store, date) };
     });
 }
+/** 그 날(요일)의 동시 수용 인원: 요일별 값이 있으면 그것, 없으면 매장 기본값 */
+export function capacityOn(store, date) {
+    const c = store.business_hours[weekdayOf(date)]?.capacity;
+    return typeof c === "number" && c >= 1 ? c : store.capacity;
+}
 export function computeSlots(input) {
     const { store, durationMin, date, busy } = input;
     const now = input.now ?? new Date();
@@ -41,6 +46,7 @@ export function computeSlots(input) {
     const hours = store.business_hours[weekdayOf(date)];
     const open = toMinutes(hours.open);
     const close = toMinutes(hours.close);
+    const cap = capacityOn(store, date);
     const lunchS = store.lunch_start ? toMinutes(store.lunch_start) : null;
     const lunchE = store.lunch_end ? toMinutes(store.lunch_end) : null;
     const earliest = now.getTime() + BOOKING_LEAD_MINUTES * 60_000;
@@ -59,7 +65,7 @@ export function computeSlots(input) {
             reason = "PAST";
         else if (overlapsLunch)
             reason = "LUNCH";
-        else if (intervals.filter(([s, e]) => s < end && e > start).length >= store.capacity)
+        else if (intervals.filter(([s, e]) => s < end && e > start).length >= cap)
             reason = "FULL";
         slots.push({ time, starts_at: new Date(start).toISOString(), available: !reason, ...(reason ? { reason } : {}) });
     }

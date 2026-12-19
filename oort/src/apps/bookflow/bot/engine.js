@@ -5,6 +5,7 @@ import { computeSlots, bookingDates } from "./slots.js";
 import { addDays, localDate, localTime, zonedToUtc } from "./time.js";
 import { getRepository } from "./repo.js";
 import { CHAT_DICT } from "./dict.js";
+import { withWording } from "./wording.js";
 import { formatDateLabel } from "./dates.js";
 import { notifyOperator } from "./repo.js";
 import { formatHours, ruleBrain } from "./brain.js";
@@ -55,7 +56,7 @@ function ruleSummary(lead, treatmentName, message) {
 export async function runTreatmentPick(input) {
     const { store, treatment, sessionId, locale } = input;
     const repo = getRepository();
-    const t = CHAT_DICT[locale];
+    const t = withWording(CHAT_DICT[locale], store.industry, locale);
     const lead = await repo.getChatLead(store.id, sessionId);
     const base = { escalated: false, treatmentChips: null, chipDate: null, source: "rules" };
     if (lead?.status === "NEEDS_OWNER") {
@@ -90,7 +91,7 @@ export async function runTreatmentPick(input) {
 export async function runChatTurn(input) {
     const { store, treatments, sessionId, message, locale } = input;
     const repo = getRepository();
-    const t = CHAT_DICT[locale];
+    const t = withWording(CHAT_DICT[locale], store.industry, locale);
     const lead = await repo.getChatLead(store.id, sessionId);
     const phone = extractPhone(message);
     const name = extractName(message);
@@ -143,7 +144,7 @@ export async function runChatTurn(input) {
         }, { complaint });
         if (escalate) {
             await repo.createOwnerAlert({ store_id: store.id, session_id: sessionId, kind: "COMPLAINT", message: message.slice(0, 500) });
-            await notifyOperator("OWNER_URGENT", `[BookFlow] 원장님 긴급 확인 필요: ${store.name} — ${message.slice(0, 80)}`, {
+            await notifyOperator("OWNER_URGENT", `[BookFlow] 매장 긴급 확인 필요: ${store.name} — ${message.slice(0, 80)}`, {
                 store_code: store.store_code,
                 session_id: sessionId,
                 contact: phone ?? lead?.lead_phone ?? null,
@@ -165,7 +166,7 @@ export async function runChatTurn(input) {
         const summary = `🚨 컴플레인 감지: "${message.replace(/\s+/g, " ").slice(0, 80)}"`;
         await save(reply, { ...contactPatch, status: "NEEDS_OWNER", escalated_at: now, summary }, { complaint: true });
         await repo.createOwnerAlert({ store_id: store.id, session_id: sessionId, kind: "COMPLAINT", message: message.slice(0, 500) });
-        await notifyOperator("OWNER_URGENT", `[BookFlow] 원장님 긴급 확인 필요: ${store.name} — ${message.slice(0, 80)}`, {
+        await notifyOperator("OWNER_URGENT", `[BookFlow] 매장 긴급 확인 필요: ${store.name} — ${message.slice(0, 80)}`, {
             store_code: store.store_code,
             session_id: sessionId,
             contact: phone ?? lead?.lead_phone ?? null,

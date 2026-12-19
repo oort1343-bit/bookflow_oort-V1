@@ -1,10 +1,11 @@
 import { useState } from "react";
 import Icon from "../../../shared/Icon.jsx";
-import { useBookflow, paymentsOf, requestBankRenewal, demoConfirmDeposit, saveTaxInfo, cardOf, setAutoPay, notificationsOf } from "../data/db.js";
+import { useBookflow, paymentsOf, requestBankRenewal, demoConfirmDeposit, saveTaxInfo, cardOf, setAutoPay } from "../data/db.js";
 import { MONTHLY_FEE } from "../data/rules.js";
-import { formatDateTime, formatDay, formatPhone, formatWon } from "../data/time.js";
-import { BankAccount, CardForm, NOTI_KIND } from "../Billing.jsx";
-import { Card, Field, Modal, Toggle, ddayText, report, ui, BLUE, GREEN, GRAY } from "./ui.jsx";
+import { formatDay, formatWon } from "../data/time.js";
+import Account from "../Account.jsx";
+import { BankAccount, CardForm } from "../Billing.jsx";
+import { Card, Field, Toggle, ddayText, report, ui, BLUE, GREEN, GRAY } from "./ui.jsx";
 import { STATUS_LABEL } from "../data/rules.js";
 
 // ④ 구독·결제 (쉬운 모드): 이용 기간 / 계좌이체 연장 / 세금계산서 정보 / 결제 내역
@@ -21,10 +22,8 @@ const PAY_STATUS = {
 export default function Billing({ store, access, say }) {
   const { db, settings } = useBookflow();
   const [showCard, setShowCard] = useState(false);
-  const [noti, setNoti] = useState(null);
   const card = cardOf(db, store.id);
   const autoPay = store.billing_method === "TOSS_BILLING" && !!card;
-  const notis = notificationsOf(db, store.id);
   const payments = paymentsOf(db, store.id);
   const pending = payments.find((p) => p.status === "PENDING") ?? null;
 
@@ -78,7 +77,7 @@ export default function Billing({ store, access, say }) {
           <p style={ui.sub}>아직 결제 내역이 없어요.</p>
         ) : (
           <ul style={s.payments}>
-            {payments.slice(0, 12).map((p) => {
+            {payments.slice(0, 6).map((p) => {
               const st = PAY_STATUS[p.status];
               return (
                 <li key={p.id} style={s.payment}>
@@ -98,30 +97,11 @@ export default function Billing({ store, access, say }) {
         )}
       </Card>
 
-      <Card icon="bell" title="알림톡 발송 기록" desc="손님에게 나간 알림톡이에요. 지금은 실제로 보내지 않고 기록만 남겨요. [내용 보기]를 누르면 보낸 문구가 보여요.">
-        {notis.length === 0 ? (
-          <p style={ui.sub}>아직 보낸 알림톡이 없어요.</p>
-        ) : (
-          <ul style={s.payments}>
-            {notis.slice(0, 20).map((n) => (
-              <li key={n.id} style={s.payment}>
-                <div style={{ minWidth: 0 }}>
-                  <b style={{ fontSize: 14.5 }}>{NOTI_KIND[n.kind] ?? n.kind}</b>
-                  <p style={s.payMeta}>{formatPhone(n.to_phone) || "번호 없음"} · {formatDateTime(n.created_at)} · {n.status === "SENT" ? "발송" : "건너뜀"}</p>
-                </div>
-                <button style={ui.ghost} onClick={() => setNoti(n)}>내용 보기</button>
-              </li>
-            ))}
-          </ul>
-        )}
+      <Card icon="swap" title="결제 취소 · 환불 · 탈퇴" desc="입금 전인 계좌이체 신청을 취소하거나, 환불을 요청하거나, 서비스를 그만둘 수 있어요.">
+        <Account store={store} say={say} />
       </Card>
 
       {showCard && <CardForm card={card} say={say} onClose={() => setShowCard(false)} />}
-      {noti && (
-        <Modal title={NOTI_KIND[noti.kind] ?? noti.kind} desc={`${formatPhone(noti.to_phone) || "번호 없음"} · ${formatDateTime(noti.created_at)}`} onClose={() => setNoti(null)} width={400}>
-          <p style={s.talk}>{noti.content}</p>
-        </Modal>
-      )}
     </div>
   );
 }
@@ -200,7 +180,6 @@ const s = {
   heroBadge: { display: "inline-flex", padding: "3px 10px", borderRadius: 999, background: "rgba(255,255,255,0.16)", fontSize: 12.5, fontWeight: 650 },
   cardLine: { display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" },
   account: { marginBottom: 12, borderRadius: 12, background: "var(--side)", overflow: "hidden" },
-  talk: { margin: 0, padding: "12px 14px", borderRadius: 16, borderBottomLeftRadius: 6, background: "#fee500", color: "#191600", fontSize: 13.5, lineHeight: 1.6, whiteSpace: "pre-wrap", userSelect: "text" },
   col: { display: "flex", flexDirection: "column", gap: 10 },
   hero: { display: "flex", alignItems: "center", gap: 16, flexWrap: "wrap", padding: 20, borderRadius: 20, background: "linear-gradient(145deg, #312e81, #4f46e5)", color: "#fff" },
   heroLabel: { margin: "10px 0 0", fontSize: 12.5, opacity: 0.7 },

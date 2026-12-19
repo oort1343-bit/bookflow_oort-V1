@@ -7,13 +7,14 @@ import { StatusBadge, ui } from "./ui.jsx";
 // 🏥 들어갈 매장 고르기
 export default function StorePicker() {
   const { db } = useBookflow();
+  const stores = db.stores.filter((s) => !s.withdrawn_at); // 탈퇴한 매장은 목록에서 빠져요
   return (
     <div className="bf" style={s.page}>
       <div className="bf-rise" style={s.box}>
         <h1 style={ui.h1}>어느 매장으로 들어갈까요?</h1>
-        <p style={ui.sub}>임시데이터 매장 5곳이에요. 구독 상태가 서로 달라요.</p>
+        <p style={ui.sub}>임시데이터 매장 {stores.length}곳이에요. 구독 상태가 서로 달라요.{stores.length < db.stores.length ? " (탈퇴한 매장은 Oort 설정 앱 → 예약 관리 → 임시데이터 처음으로 를 누르면 돌아와요.)" : ""}</p>
         <ul className="bf-stagger" style={s.list}>
-          {db.stores.map((store, i) => (
+          {stores.map((store, i) => (
             <li key={store.id}>
               <button className="bf-row" style={{ ...s.item, ...(i ? ui.rowLine : {}) }} onClick={() => selectStore(store.id)}>
                 <span style={s.text}>

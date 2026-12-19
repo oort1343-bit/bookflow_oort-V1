@@ -1,32 +1,24 @@
 import { useState } from "react";
-import { useBookflow, paymentsOf, requestBankRenewal, demoConfirmDeposit, saveTaxInfo, cardOf, registerCard, setAutoPay, notificationsOf } from "./data/db.js";
+import { useBookflow, paymentsOf, requestBankRenewal, demoConfirmDeposit, saveTaxInfo, cardOf, registerCard, setAutoPay } from "./data/db.js";
 import { MONTHLY_FEE } from "./data/rules.js";
-import { formatDateTime, formatDay, formatPhone, formatWon } from "./data/time.js";
+import { formatDay, formatWon } from "./data/time.js";
+import Account from "./Account.jsx";
 import { Field, Group, Header, Modal, Row, StatusBadge, Summary, Toggle, ddayText, report, ui, AMBER, GREEN } from "./ui.jsx";
 
-// ④ 구독·결제: 이용 기간 / 카드 자동결제(모의) / 계좌이체 연장 / 세금계산서 / 결제 내역 / 알림톡 발송 기록
+// ④ 구독·결제: 이용 기간 / 카드 자동결제(모의) / 계좌이체 연장 / 세금계산서 / 결제 내역 / 결제 취소·환불·탈퇴
+// (알림톡 발송 기록은 ① 예약 화면으로 옮겼어요 → NotiLog.jsx)
 // 잠금(유예·만료) 상태에서도 이 화면은 항상 열려 있어요.
 
 const PAY_STATUS = { PAID: "결제 완료", PENDING: "입금 대기", FAILED: "결제 실패", CANCELED: "취소", REFUNDED: "환불" };
-export const NOTI_KIND = {
-  CONFIRMED: "예약 확정 안내",
-  REMIND_D1: "방문 하루 전 리마인드",
-  REMIND_2H: "방문 2시간 전 리마인드",
-  AFTERCARE_D1: "사후관리 D+1",
-  AFTERCARE_D3: "사후관리 D+3",
-  AFTERCARE_D7: "사후관리 D+7",
-};
 const CARD_COMPANIES = ["신한", "삼성", "현대", "국민", "롯데", "우리", "하나", "BC", "농협"];
 
 export default function Billing({ store, access, say }) {
   const { db, settings } = useBookflow();
-  const [modal, setModal] = useState(null); // "card" | "bank" | "tax" | { noti }
-  const [allNoti, setAllNoti] = useState(false);
+  const [modal, setModal] = useState(null); // "card" | "bank" | "tax"
   const payments = paymentsOf(db, store.id);
   const pending = payments.find((p) => p.status === "PENDING") ?? null;
   const card = cardOf(db, store.id);
   const autoPay = store.billing_method === "TOSS_BILLING" && !!card;
-  const notis = notificationsOf(db, store.id);
   const close = () => setModal(null);
 
   return (
@@ -82,51 +74,24 @@ export default function Billing({ store, access, say }) {
           {payments.length === 0 ? (
             <p style={{ ...ui.sub, ...ui.pad }}>아직 결제 내역이 없어요.</p>
           ) : (
-            payments.slice(0, 12).map((p, i) => (
+            payments.slice(0, 6).map((p, i) => (
               <Row
                 key={p.id}
                 first={i === 0}
                 label={formatWon(p.amount)}
                 sub={`${p.method === "TOSS_BILLING" ? "카드" : "계좌이체"} · ${formatDay(p.paid_at ?? p.created_at)}${p.period_end ? ` · ${formatDay(p.period_end)}까지` : ""}`}
-                right={<span style={{ ...s.state, color: p.status === "PAID" ? GREEN : p.status === "PENDING" ? AMBER : "var(--sub)" }}>{PAY_STATUS[p.status]}</span>}
+                right={<span style={{ ...s.state, color: p.refund_requested_at ? AMBER : p.status === "PAID" ? GREEN : p.status === "PENDING" ? AMBER : "var(--sub)" }}>{p.refund_requested_at ? "환불 요청됨" : PAY_STATUS[p.status]}</span>}
               />
             ))
           )}
         </Group>
 
-        <Group title="알림톡 발송 기록" footer="지금은 실제로 보내지 않고 보낸 것으로 기록만 남겨요. 줄을 누르면 보낸 내용이 보여요.">
-          {notis.length === 0 ? (
-            <p style={{ ...ui.sub, ...ui.pad }}>아직 보낸 알림톡이 없어요.</p>
-          ) : (
-            <>
-              {notis.slice(0, allNoti ? 60 : 5).map((n, i) => (
-                <Row
-                  key={n.id}
-                  first={i === 0}
-                  label={NOTI_KIND[n.kind] ?? n.kind}
-                  sub={`${formatPhone(n.to_phone) || "번호 없음"} · ${formatDateTime(n.created_at)}`}
-                  right={<span style={{ ...s.state, color: n.status === "SENT" ? GREEN : AMBER }}>{n.status === "SENT" ? "발송" : "건너뜀"}</span>}
-                  onClick={() => setModal({ noti: n })}
-                />
-              ))}
-              {notis.length > 5 && !allNoti && (
-                <button className="bf-row" style={{ ...ui.row, ...ui.rowBtn, ...ui.rowLine, color: "var(--accent)", fontSize: 14.5, fontWeight: 500 }} onClick={() => setAllNoti(true)}>
-                  전체 {notis.length}건 보기
-                </button>
-              )}
-            </>
-          )}
-        </Group>
+        <Account store={store} say={say} />
       </div>
 
       {modal === "card" && <CardForm card={card} say={say} onClose={close} />}
       {modal === "bank" && <RenewalForm store={store} settings={settings} say={say} onClose={close} />}
       {modal === "tax" && <TaxForm store={store} say={say} onClose={close} />}
-      {modal?.noti && (
-        <Modal title={NOTI_KIND[modal.noti.kind] ?? modal.noti.kind} desc={`${formatPhone(modal.noti.to_phone) || "번호 없음"} · ${formatDateTime(modal.noti.created_at)}${modal.noti.error ? ` · ${modal.noti.error}` : ""}`} onClose={close} width={400}>
-          <p style={s.talk}>{modal.noti.content}</p>
-        </Modal>
-      )}
     </div>
   );
 }
@@ -252,5 +217,4 @@ const s = {
   hero: { display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 4, padding: "4px 14px 0" },
   heroDate: { margin: "6px 0 0", fontSize: 34, fontWeight: 700, letterSpacing: "-0.035em", lineHeight: 1.15, fontVariantNumeric: "tabular-nums" },
   state: { flex: "none", fontSize: 13, fontWeight: 550 },
-  talk: { margin: 0, padding: "12px 14px", borderRadius: 16, borderBottomLeftRadius: 6, background: "#fee500", color: "#191600", fontSize: 13.5, lineHeight: 1.6, whiteSpace: "pre-wrap", userSelect: "text" },
 };

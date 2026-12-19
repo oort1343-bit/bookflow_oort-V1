@@ -1,8 +1,9 @@
 import { useSyncExternalStore } from "react";
 import { buildSeed, DEMO_EMAIL, DEMO_PASSWORD } from "./seed.js";
-import { deskSlots, graceUntil, resolveAccess, GRACE_HOURS, MONTHLY_FEE, MONTHLY_CREDITS, PERIOD_DAYS } from "./rules.js";
+import { capacityOn, deskSlots, graceUntil, resolveAccess, GRACE_HOURS, MONTHLY_FEE, MONTHLY_CREDITS, PERIOD_DAYS } from "./rules.js";
 import { addDays, formatDateTime, localDate, localTime, toMinutes, zonedToUtc } from "./time.js";
 import { TREATMENT_PRESETS } from "./presets.js";
+import { priceError } from "./price.js";
 import { renderTemplate } from "../bot/templates.js";
 
 // 📦 BookFlow 데이터 창고 (임시데이터 모드)
@@ -262,11 +263,16 @@ export function saveTreatment(input) {
   if (error) return fail(error);
   const name = text(input.name, 40);
   const duration = Math.round(Number(input.duration_min));
+  // 가격: 고정(price 만) / 범위(price ~ price_max) / 한계 없음(price_open: "○○원부터")
   const price = Math.round(Number(input.price));
+  const price_open = !!input.price_open;
+  const maxRaw = input.price_max === "" || input.price_max == null ? null : Math.round(Number(input.price_max));
+  const price_max = price_open ? null : maxRaw;
   if (!name) return fail("시술 이름을 입력해 주세요.");
   if (!(duration >= 5 && duration <= 600)) return fail("소요시간은 5분~600분 사이로 입력해 주세요.");
-  if (!(price >= 0 && price <= 100000000)) return fail("가격을 다시 확인해 주세요.");
-  const fields = { name, duration_min: duration, price, description: text(input.description, 80) || null, caution: text(input.caution, 120) || null };
+  const priceProblem = priceError({ price, price_max, price_open });
+  if (priceProblem) return fail(priceProblem);
+  const fields = { name, duration_min: duration, price, price_max, price_open, description: text(input.description, 80) || null, caution: text(input.caution, 120) || null };
   const db = state.db;
   if (input.id) {
     if (!db.treatments.some((t) => t.id === input.id && t.store_id === store.id)) return fail("시술을 찾지 못했어요.");
@@ -309,8 +315,9 @@ export function setOpenOnHolidays(open) {
   return ok();
 }
 
-// 영업시간·점심시간·베드 수 저장
-//   hours: { mon: { open, close } | null, ... }   lunch: { start, end } | null
+// 영업시간·점심시간·동시 수용 인원 저장
+//   hours: { mon: { open, close, capacity? } | null, ... }   lunch: { start, end } | null
+//   capacity = 매장 기본 인원. 요일에 capacity 가 있으면 그 요일만 그 값을 써요.
 export function saveHours({ hours, lunch, capacity }) {
   const { store, error } = openStore();
   if (error) return fail(error);
@@ -319,13 +326,14 @@ export function saveHours({ hours, lunch, capacity }) {
     if (!day) continue;
     if (!hhmm.test(day.open) || !hhmm.test(day.close)) return fail("영업시간을 다시 확인해 주세요.");
     if (day.open >= day.close) return fail("마감 시간은 여는 시간보다 늦어야 해요.");
+    if (day.capacity != null && !(Number.isInteger(day.capacity) && day.capacity >= 1 && day.capacity <= 50)) return fail("동시 수용 인원은 1~50 사이로 입력해 주세요.");
   }
   if (!Object.values(hours).some(Boolean)) return fail("영업하는 요일이 하루는 있어야 해요.");
   if (lunch) {
     if (!hhmm.test(lunch.start) || !hhmm.test(lunch.end) || lunch.start >= lunch.end) return fail("점심시간을 다시 확인해 주세요.");
   }
   const cap = Math.round(Number(capacity));
-  if (!(cap >= 1 && cap <= 50)) return fail("베드 수는 1~50 사이로 입력해 주세요.");
+  if (!(cap >= 1 && cap <= 50)) return fail("동시 수용 인원은 1~50 사이로 입력해 주세요.");
   patchStore(store.id, (s) => ({ ...s, business_hours: hours, lunch_start: lunch?.start || null, lunch_end: lunch?.end || null, capacity: cap }));
   return ok();
 }
@@ -399,6 +407,62 @@ export function demoConfirmDeposit() {
   return ok();
 }
 
+// ───────────── 결제 취소 · 환불 요청 · 탈퇴 (잠겨 있어도 쓸 수 있어요) ─────────────
+
+// 환불 기준 (v5 와 같은 값): 결제일로부터 10일 이내면 수수료 10% 를 빼고 환불
+export const REFUND_WINDOW_DAYS = 10;
+export const REFUND_FEE_RATE = 0.1;
+export function refundQuote(p, now = Date.now()) {
+  const deadline = new Date(p.paid_at ?? p.created_at).getTime() + REFUND_WINDOW_DAYS * 24 * 60 * 60 * 1000;
+  const fee = Math.round(p.amount * REFUND_FEE_RATE);
+  return { eligible: now <= deadline, deadline: new Date(deadline).toISOString(), fee, refund: p.amount - fee };
+}
+
+// 입금 확인 전인 계좌이체 신청 취소
+export function cancelPendingPayment(paymentId) {
+  const store = currentStore();
+  if (!store) return fail("매장을 먼저 골라 주세요.");
+  const db = state.db;
+  const p = db.payments.find((x) => x.id === paymentId && x.store_id === store.id);
+  if (!p || p.status !== "PENDING" || p.method !== "BANK_TRANSFER") return fail("취소할 수 있는 신청이 아니에요.");
+  saveDb({ ...db, payments: db.payments.map((x) => (x.id === paymentId ? { ...x, status: "CANCELED" } : x)) });
+  return ok();
+}
+
+// 결제 완료 건 환불 요청 (자동 환불은 없어요. 운영팀이 확인하고 처리하는 일이에요)
+export function requestRefund(paymentId, reason) {
+  const store = currentStore();
+  if (!store) return fail("매장을 먼저 골라 주세요.");
+  const db = state.db;
+  const p = db.payments.find((x) => x.id === paymentId && x.store_id === store.id);
+  if (!p || p.status !== "PAID") return fail("환불을 요청할 수 있는 결제가 아니에요.");
+  if (p.refund_requested_at) return fail("이미 환불을 요청했어요.");
+  if (!refundQuote(p).eligible) return fail(`결제일로부터 ${REFUND_WINDOW_DAYS}일이 지나 환불을 요청할 수 없어요.`);
+  saveDb({ ...db, payments: db.payments.map((x) => (x.id === paymentId ? { ...x, refund_requested_at: nowIso(), refund_reason: text(reason, 300) || null } : x)) });
+  return ok();
+}
+
+// 서비스 탈퇴: 매장 즉시 종료 + 자동결제 해지(카드 삭제) + 매장 목록에서 사라져요
+// (임시데이터라 설정 앱의 [임시데이터 처음으로] 를 누르면 되돌아와요)
+export function withdrawStore({ confirmName, reason }) {
+  const store = currentStore();
+  if (!store) return fail("매장을 먼저 골라 주세요.");
+  if (text(confirmName, 100) !== store.name.trim()) return fail("매장 이름이 맞지 않아요. 똑같이 입력해 주세요.");
+  const db = state.db;
+  const now = nowIso();
+  saveDb({
+    ...db,
+    cards: db.cards.filter((c) => c.store_id !== store.id),
+    stores: db.stores.map((s) =>
+      s.id === store.id
+        ? { ...s, subscription_status: "EXPIRED", expires_at: now, grace_until: now, billing_method: "BANK_TRANSFER", withdrawn_at: now, withdraw_reason: text(reason, 300) || null }
+        : s
+    ),
+  });
+  saveSession({ ...state.session, storeId: null });
+  return ok();
+}
+
 // ───────────── 카드 자동결제 (모의 결제) ─────────────
 // 실제 카드사·토스와 연결하지 않아요. v4 테스트 모드처럼 "결제된 것으로" 처리만 해요.
 
@@ -440,7 +504,7 @@ export function runBilling() {
   let db = state.db;
   let changed = false;
   for (const store of db.stores) {
-    if (store.billing_method !== "TOSS_BILLING" || !cardOf(db, store.id)) continue;
+    if (store.withdrawn_at || store.billing_method !== "TOSS_BILLING" || !cardOf(db, store.id)) continue;
     if (Date.now() < new Date(store.expires_at).getTime()) continue;
     db = settle(db, store, cardPayment(store));
     changed = true;
@@ -477,7 +541,7 @@ export function applyPreset({ industry, replace, capacity }) {
   const preset = TREATMENT_PRESETS[industry];
   if (!preset) return fail("업종을 골라 주세요.");
   const cap = Math.round(Number(capacity));
-  if (!(cap >= 1 && cap <= 50)) return fail("베드 수는 1~50 사이로 입력해 주세요.");
+  if (!(cap >= 1 && cap <= 50)) return fail("동시 수용 인원은 1~50 사이로 입력해 주세요.");
   const db = state.db;
   let treatments = db.treatments;
   if (replace) {
@@ -590,7 +654,7 @@ export function addOnlineReservation({ store_id, treatment_id, starts_at, custom
   const start = new Date(starts_at).getTime();
   const end = start + treatment.duration_min * 60000;
   const overlapping = db.reservations.filter((r) => r.store_id === store.id && r.status === "CONFIRMED" && new Date(r.starts_at).getTime() < end && new Date(r.ends_at).getTime() > start);
-  if (overlapping.length >= store.capacity) return fail("그 시간은 방금 마감됐어요.");
+  if (overlapping.length >= capacityOn(store, localDate(new Date(starts_at)))) return fail("그 시간은 방금 마감됐어요.");
   const now = new Date();
   const reservation = {
     id: newId("resv"), store_id: store.id, treatment_id: treatment.id,

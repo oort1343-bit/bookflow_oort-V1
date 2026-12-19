@@ -3,6 +3,7 @@
 import { holidayName } from "../data/holidays.js";
 import { BOOKING_WINDOW_DAYS, dayStatus, MANAGE_CUTOFF_HOURS } from "./slots.js";
 import { addDays } from "./time.js";
+import { priceLabel } from "../data/price.js";
 import { formatDateLabel } from "./dates.js";
 import { detectExtraIntents, detectIntents, detectRange, detectSuperlatives, dayPart, filterDayPart, EXTRA_RE, extractName, extractPhone, firstIndex, INTENT_RE, LIST_RE, matchTreatment, parseBudget, parseDateHint, pickSuperlative, RANGE_RE, rangeDates, recommendFor, SUPERLATIVE_RE, } from "./extract.js";
 const DAY_ORDER = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
@@ -58,8 +59,8 @@ export function ruleBrain(input) {
     const supers = detectSuperlatives(message);
     const budget = parseBudget(message);
     const range = date || managing ? null : detectRange(message);
-    const price = (n) => (n === 0 ? t.priceOnConsult : t.won(n));
-    const item = (x) => t.treatmentItem(x.name, x.duration_min, price(x.price));
+    const price = (x) => priceLabel(x, t);
+    const item = (x) => t.treatmentItem(x.name, x.duration_min, price(x));
     const dayLabel = (d) => formatDateLabel(d, locale).monthDay;
     const closedWord = (s, d) => {
         if (s === "CLOSED_TEMP")
@@ -126,7 +127,7 @@ export function ruleBrain(input) {
             said = true;
         }
         if (intents.has("PRICE")) {
-            add(firstIndex(message, INTENT_RE.PRICE), t.price(subject.name, subject.duration_min, price(subject.price), subject.description ?? ""));
+            add(firstIndex(message, INTENT_RE.PRICE), t.price(subject.name, subject.duration_min, price(subject), subject.description ?? ""));
             wantsSlots = true; // 이 시술로 바로 시간을 골라 금액까지 확인하도록
             focus = subject;
             said = true;

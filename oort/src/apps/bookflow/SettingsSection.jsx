@@ -76,7 +76,7 @@ export default function SettingsSection() {
           <input aria-label="예금주" style={{ ...s.input, flex: "1 1 90px" }} value={bank.bank_holder} onChange={(e) => setBank({ ...bank, bank_holder: e.target.value })} placeholder="예금주" />
           <button type="submit" style={s.btn}>저장</button>
         </div>
-        <span style={s.sub}>원장님이 [구독·결제]에서 계좌이체로 연장할 때 이 계좌가 안내돼요.</span>
+        <span style={s.sub}>관리자가 [구독·결제]에서 계좌이체로 연장할 때 이 계좌가 안내돼요.</span>
       </form>
 
       <div style={s.line}>

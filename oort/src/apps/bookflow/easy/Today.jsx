@@ -3,9 +3,12 @@ import Icon from "../../../shared/Icon.jsx";
 import { useBookflow, reservationsOn, setReservationStatus, activeTreatments, slotsFor, addDeskReservation, countsByDate } from "../data/db.js";
 import { holidayName } from "../data/holidays.js";
 import { dayStatus } from "../data/rules.js";
-import { addDays, dayLabel, dayTitle, formatPhone, formatWon, localDate, localTime } from "../data/time.js";
+import { KO_PRICE_WORDS, priceLabel } from "../data/price.js";
+import { addDays, dayLabel, dayTitle, formatPhone, localDate, localTime } from "../data/time.js";
 import { MonthCalendar } from "../Today.jsx";
-import { Field, Modal, Stat, report, ui, BLUE, GREEN, GRAY, AMBER } from "./ui.jsx";
+import NotiLog from "../NotiLog.jsx";
+import { word } from "../bot/wording.js";
+import { Card, Field, Modal, Stat, report, ui, BLUE, GREEN, GRAY, AMBER } from "./ui.jsx";
 
 // ① 예약 (쉬운 모드): 날짜별 타임라인 + 한 번 눌러 상태 바꾸기 + 전화·방문 손님 예약 등록
 
@@ -16,13 +19,10 @@ const SWITCH = [
 ];
 const isOff = (r) => r.status === "NO_SHOW" || r.status === "CANCELED";
 
-// 예약 카드 아래 한 줄 안내 (알림톡이 어떻게 나가는지)
-function notifyNote(r, now) {
-  if (!r.alimtalk_agreed_at) return { text: "알림톡 동의 기록 없음 · 발송 안 함", color: "var(--sub)" };
-  if (r.status === "COMPLETED") return { text: "사후관리 알림톡 D+1 · D+3 · D+7 발송 대상", color: GREEN };
-  if (isOff(r)) return { text: "모든 알림톡 발송 제외", color: "var(--sub)" };
-  if (new Date(r.starts_at).getTime() > now) return { text: "방문 리마인드 알림톡 자동 발송", color: BLUE };
-  return { text: "시술이 끝나면 [시술완료]를 눌러 주세요", color: AMBER };
+// 예약 카드에는 "직접 눌러야 할 일"만 보여줘요 (알림톡 안내는 목록 위 한 줄로 줄였어요)
+function todoNote(r, now) {
+  if (r.status === "CONFIRMED" && new Date(r.starts_at).getTime() <= now) return { text: "시술이 끝나면 [시술완료]를 눌러 주세요", color: AMBER };
+  return null;
 }
 
 export default function Today({ store, say, goTab }) {
@@ -85,7 +85,7 @@ export default function Today({ store, say, goTab }) {
             {closed === "CLOSED_TEMP"
               ? "이 날은 임시 휴무로 손님 예약이 마감돼 있어요."
               : closed === "CLOSED_HOLIDAY"
-                ? `공휴일(${holidayName(date)})이라 손님 예약을 받지 않아요. 진료하신다면 매장 설정에서 '공휴일 정상 진료'를 켜 주세요.`
+                ? `공휴일(${holidayName(date)})이라 손님 예약을 받지 않아요. 여신다면 매장 설정에서 '공휴일 정상 ${word("work", store.industry)}'을 켜 주세요.`
                 : "정기 휴무일이라 손님 예약을 받지 않아요."}
           </span>
           {closed !== "CLOSED_WEEKLY" && <button style={ui.ghost} onClick={() => goTab("settings")}>휴무 설정</button>}
@@ -98,6 +98,8 @@ export default function Today({ store, say, goTab }) {
           전화·방문 손님은 위의 [새 예약]으로 바로 등록할 수 있어요.
         </div>
       ) : (
+        <>
+        <p style={{ ...ui.sub, margin: 0 }}>알림톡(예약 확정 · 방문 리마인드 · 사후관리 D+1·D+3·D+7)은 동의한 손님에게 자동으로 나가요.</p>
         <ol style={s.timeline}>
           {byHour.map(({ hour, items }) => (
             <li key={hour} style={s.hourRow}>
@@ -109,7 +111,7 @@ export default function Today({ store, say, goTab }) {
                 {items.map((r) => {
                   const t = treatments.get(r.treatment_id);
                   const off = isOff(r);
-                  const note = notifyNote(r, now);
+                  const note = todoNote(r, now);
                   const active = r.status === "CANCELED" ? "NO_SHOW" : r.status;
                   return (
                     <li key={r.id} style={{ ...s.card, opacity: off ? 0.66 : 1, borderColor: r.status === "COMPLETED" ? "rgba(22,163,74,0.45)" : "var(--line)" }}>
@@ -125,7 +127,7 @@ export default function Today({ store, say, goTab }) {
                         </p>
                         <p style={s.meta}>
                           <span style={s.phone}><Icon name="phone" size={13} /> {r.customer_phone ? formatPhone(r.customer_phone) : "전화번호 없음"}</span>
-                          <span style={{ color: note.color, fontWeight: 600 }}>{note.text}</span>
+                          {note && <span style={{ color: note.color, fontWeight: 600 }}>{note.text}</span>}
                         </p>
                       </div>
                       <div style={s.switch} role="radiogroup" aria-label={`${r.customer_name} 님 예약 상태`}>
@@ -152,7 +154,12 @@ export default function Today({ store, say, goTab }) {
             </li>
           ))}
         </ol>
+        </>
       )}
+
+      <Card icon="bell" title="알림톡 발송 기록" desc="손님에게 나간 알림톡이에요. 줄을 누르면 보낸 문구가 보여요.">
+        <NotiLog store={store} title={null} />
+      </Card>
 
       {showNew && (
         <NewReservation
@@ -211,7 +218,7 @@ function NewReservation({ store, date: initialDate, onClose, onSaved }) {
           <Field label="① 시술" style={{ flex: 2 }}>
             <select style={ui.input} value={treatmentId} onChange={(e) => { setTreatmentId(e.target.value); setError(null); }}>
               {treatments.map((t) => (
-                <option key={t.id} value={t.id}>{t.name} · {t.duration_min}분 · {formatWon(t.price)}</option>
+                <option key={t.id} value={t.id}>{t.name} · {t.duration_min}분 · {priceLabel(t, KO_PRICE_WORDS)}</option>
               ))}
             </select>
           </Field>

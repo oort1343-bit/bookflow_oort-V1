@@ -24,7 +24,7 @@ const INTENT_KO = {
   CHEAPEST: "가장 저렴", PRICIEST: "가장 비쌈", SHORTEST: "가장 짧음", LONGEST: "가장 김",
 };
 const SOURCE_KO = { rules: "규칙 (키워드)", claude: "Claude", guardrail: "가드레일 고정 문구" };
-const GUARD_KO = { MEDICAL: "의료 질문 차단", COMPLAINT: "컴플레인 → 원장님 호출", PAUSED: "원장님 확인 대기 중 (AI 멈춤)", OUTPUT_FILTERED: "답변 내용 차단" };
+const GUARD_KO = { MEDICAL: "의료 질문 차단", COMPLAINT: "컴플레인 → 관리자 호출", PAUSED: "관리자 확인 대기 중 (AI 멈춤)", OUTPUT_FILTERED: "답변 내용 차단" };
 
 // 시험 질문 묶음. locale 이 있으면 그 언어로 바꿔서 보내요.
 const TESTS = [
@@ -196,7 +196,7 @@ export default function Lab({ store, say }) {
         <Panel title="이 손님의 상담 기록">
           {lead ? (
             <>
-              <Line k="상태" v={lead.status === "NEEDS_OWNER" ? "긴급 · 원장님 확인 필요" : lead.status === "RESOLVED" ? "처리 완료" : "일반"} color={lead.status === "NEEDS_OWNER" ? AMBER : null} />
+              <Line k="상태" v={lead.status === "NEEDS_OWNER" ? "긴급 · 직접 확인 필요" : lead.status === "RESOLVED" ? "처리 완료" : "일반"} color={lead.status === "NEEDS_OWNER" ? AMBER : null} />
               <Line k="관심 시술" v={lead.interested_treatment} />
               <Line k="이름" v={lead.lead_name} />
               <Line k="연락처" v={lead.lead_phone && formatPhone(lead.lead_phone)} />

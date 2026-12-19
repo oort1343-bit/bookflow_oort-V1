@@ -47,7 +47,7 @@ export default function Leads({ store, say }) {
 
       {urgent.length > 0 && (
         <section style={s.urgent} role="alert">
-          <h2 style={s.urgentTitle}><Icon name="alert" size={19} /> 긴급 · 원장님 확인이 필요해요 ({urgent.length}건)</h2>
+          <h2 style={s.urgentTitle}><Icon name="alert" size={19} /> 긴급 · 직접 확인이 필요해요 ({urgent.length}건)</h2>
           <p style={s.urgentDesc}>환불·부작용 같은 민감한 문의라 AI가 답변을 멈췄어요. 직접 연락하신 뒤 [확인 완료]를 눌러 주세요.</p>
           <ul style={s.list}>
             {urgent.map((l) => {
@@ -97,7 +97,7 @@ export default function Leads({ store, say }) {
       )}
 
       {opened && (
-        <Modal title={`${opened.lead_name ?? "이름 없는 손님"} 님과의 대화`} desc="회색은 손님, 보라색은 AI, 초록색은 원장님이 보낸 답장이에요." onClose={() => setOpenId(null)} width={560}>
+        <Modal title={`${opened.lead_name ?? "이름 없는 손님"} 님과의 대화`} desc="회색은 손님, 보라색은 AI, 초록색은 관리자가 보낸 답장이에요." onClose={() => setOpenId(null)} width={560}>
           <div style={s.thread}><Thread store={store} lead={opened} say={say} /></div>
         </Modal>
       )}

@@ -3,7 +3,9 @@ import Icon from "../../shared/Icon.jsx";
 import { useBookflow, reservationsOn, setReservationStatus, activeTreatments, slotsFor, addDeskReservation, countsByDate } from "./data/db.js";
 import { holidayName } from "./data/holidays.js";
 import { dayStatus } from "./data/rules.js";
-import { addDays, dayLabel, dayTitle, formatPhone, formatWon, localDate, localTime, weekdayOf, WEEKDAYS } from "./data/time.js";
+import { KO_PRICE_WORDS, priceLabel } from "./data/price.js";
+import { addDays, dayLabel, dayTitle, formatPhone, localDate, localTime, weekdayOf, WEEKDAYS } from "./data/time.js";
+import NotiLog from "./NotiLog.jsx";
 import { Field, Header, Modal, Segmented, Summary, report, ui, GREEN, GRAY } from "./ui.jsx";
 
 // ① 예약: 날짜별 예약 목록 + 한 번 눌러 상태 바꾸기 + 전화·방문 손님 예약 등록
@@ -15,13 +17,10 @@ const SWITCH = [
 ];
 const isOff = (r) => r.status === "NO_SHOW" || r.status === "CANCELED";
 
-// 예약 아래 한 줄 안내 (알림톡이 어떻게 나가는지)
-function notifyNote(r, now) {
-  if (!r.alimtalk_agreed_at) return "알림톡 동의 없음";
-  if (r.status === "COMPLETED") return "사후관리 알림톡 발송 대상";
-  if (isOff(r)) return "알림톡 발송 제외";
-  if (new Date(r.starts_at).getTime() > now) return "방문 리마인드 자동 발송";
-  return "시술이 끝나면 완료로 바꿔 주세요";
+// 예약 아래에는 "직접 눌러야 할 일"만 보여줘요 (알림톡 안내는 목록 위 한 줄로 줄였어요)
+function todoNote(r, now) {
+  if (r.status === "CONFIRMED" && new Date(r.starts_at).getTime() <= now) return "시술이 끝나면 완료로 바꿔 주세요";
+  return null;
 }
 
 export default function Today({ store, say, goTab }) {
@@ -124,7 +123,7 @@ export default function Today({ store, say, goTab }) {
                             {localTime(r.starts_at)} – {localTime(r.ends_at)}
                             {r.customer_phone ? ` · ${formatPhone(r.customer_phone)}` : ""}
                             {r.status === "CANCELED" ? " · 손님 취소" : ""}
-                            {` · ${notifyNote(r, now)}`}
+                            {todoNote(r, now) ? ` · ${todoNote(r, now)}` : ""}
                           </p>
                         </div>
                         <Segmented label={`${r.customer_name} 님 예약 상태`} options={SWITCH} value={r.status === "CANCELED" ? "NO_SHOW" : r.status} onChange={(k) => change(r, k)} />
@@ -136,7 +135,10 @@ export default function Today({ store, say, goTab }) {
             ))}
           </ol>
         )}
+        {list.length > 0 && <p style={s.hint}>알림톡(예약 확정 · 방문 리마인드 · 사후관리)은 동의한 손님에게 자동으로 나가요.</p>}
       </div>
+
+      <div style={s.log}><NotiLog store={store} /></div>
 
       {showNew && (
         <NewReservation
@@ -250,7 +252,7 @@ function NewReservation({ store, date: initialDate, onClose, onSaved }) {
           <Field label="시술" style={{ flex: 2 }}>
             <select style={ui.input} value={treatmentId} onChange={(e) => { setTreatmentId(e.target.value); setError(null); }}>
               {treatments.map((t) => (
-                <option key={t.id} value={t.id}>{t.name} · {t.duration_min}분 · {formatWon(t.price)}</option>
+                <option key={t.id} value={t.id}>{t.name} · {t.duration_min}분 · {priceLabel(t, KO_PRICE_WORDS)}</option>
               ))}
             </select>
           </Field>
@@ -307,6 +309,8 @@ function NewReservation({ store, date: initialDate, onClose, onSaved }) {
 }
 
 const s = {
+  hint: { margin: "14px 4px 0", fontSize: 12.5, color: "var(--sub)" },
+  log: { marginTop: 30 },
   nav: { position: "relative", display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" },
   day: { display: "flex", flexDirection: "column", gap: 22 },
 
