@@ -1,0 +1,67 @@
+{
+  "name": "oort-os",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "lint": "oxlint",
+    "preview": "vite preview",
+    "electron": "electron .",
+    "dist": "vite build && electron-builder --win portable"
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.0",
+    "electron": "^45.6.1",
+    "electron-builder": "^26.18.0",
+    "oxlint": "^1.94.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "vite": "^8.4.0"
+  },
+  "description": "Oort OS · 앱을 끼워 쓰는 데스크톱 바탕",
+  "author": "Oort",
+  "main": "electron/main.cjs",
+  "build": {
+    "appId": "com.oort.os",
+    "productName": "Oort OS",
+    "copyright": "Oort",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "electron/**/*",
+      "build-web/**/*",
+      "package.json"
+    ],
+    "asar": true,
+    "compression": "normal",
+    "win": {
+      "target": [
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.png",
+      "legalTrademarks": "Oort"
+    },
+    "portable": {
+      "artifactName": "Oort-OS-${version}-portable.exe",
+      "unicode": true
+    },
+    "extraMetadata": {
+      "name": "oort-os"
+    }
+  },
+  "dependencies": {
+    "fflate": "^0.8.4",
+    "pdfjs-dist": "^6.5.438"
+  }
+}
