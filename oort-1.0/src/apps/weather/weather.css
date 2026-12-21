@@ -1,0 +1,281 @@
+/* ☀️ 날씨 앱 디자인
+   애플 날씨처럼: 하늘이 화면 전체, 글자는 흰색, 카드는 흐린 유리.
+   날씨 앱은 하늘 색이 곧 테마라서 라이트/다크 모두 흰 글자를 써요. 다크 모드에선 하늘을 조금 더 어둡게 해요. */
+
+.wx {
+  --wx-font: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI Variable Display", "Segoe UI", "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+  --wx-disc: rgba(0, 0, 0, 0.18);
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  overflow: hidden;
+  color: #fff;
+  font-family: var(--wx-font);
+  font-feature-settings: normal;
+  -webkit-font-smoothing: antialiased;
+  container-type: inline-size;
+  container-name: wx;
+  user-select: none;
+}
+.wx button { color: inherit; font: inherit; }
+
+/* ── 하늘 ───────────────────────────── */
+.wx-sky { position: absolute; inset: 0; overflow: hidden; transition: background 0.8s ease; }
+:root[data-theme="dark"] .wx-sky { filter: brightness(0.78) saturate(1.05); }
+.wx-sun-glow {
+  position: absolute; inset: 0;
+  background:
+    radial-gradient(circle at 78% -8%, rgba(255, 246, 214, 0.75) 0, rgba(255, 233, 170, 0.28) 16%, transparent 42%),
+    radial-gradient(circle at 78% -8%, rgba(255, 255, 255, 0.18) 0, transparent 70%);
+  animation: wx-breathe 9s ease-in-out infinite;
+}
+@keyframes wx-breathe { 50% { opacity: 0.78; } }
+
+.wx-stars i { position: absolute; border-radius: 50%; background: #fff; box-shadow: 0 0 3px rgba(255, 255, 255, 0.8); animation: wx-twinkle 5s ease-in-out infinite; }
+@keyframes wx-twinkle { 0%, 100% { opacity: 0.85; } 50% { opacity: 0.25; } }
+
+.wx-clouds i {
+  position: absolute; display: block; border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0));
+  filter: blur(8px);
+  animation: wx-drift linear infinite;
+}
+.wx-clouds.night i { background: radial-gradient(closest-side, rgba(190, 205, 230, 0.22), rgba(190, 205, 230, 0)); }
+.wx-clouds .c1 { width: 620px; height: 200px; top: 4%; left: -10%; animation-duration: 110s; }
+.wx-clouds .c2 { width: 520px; height: 170px; top: 22%; left: 40%; animation-duration: 150s; animation-delay: -60s; opacity: 0.8; }
+.wx-clouds .c3 { width: 760px; height: 230px; top: 46%; left: 5%; animation-duration: 180s; animation-delay: -30s; opacity: 0.55; }
+.wx-clouds .c4 { width: 900px; height: 260px; top: -6%; left: 30%; animation-duration: 140s; animation-delay: -90s; opacity: 0.7; }
+.wx-clouds.dense i { background: radial-gradient(closest-side, rgba(235, 240, 246, 0.42), rgba(235, 240, 246, 0)); }
+.wx-clouds.dense.night i { background: radial-gradient(closest-side, rgba(150, 160, 180, 0.2), rgba(150, 160, 180, 0)); }
+@keyframes wx-drift { from { transform: translateX(-40%); } to { transform: translateX(60%); } }
+
+.wx-fog {
+  position: absolute; inset: 0;
+  background: repeating-linear-gradient(180deg, rgba(255, 255, 255, 0) 0 60px, rgba(255, 255, 255, 0.1) 90px, rgba(255, 255, 255, 0) 140px);
+  filter: blur(12px);
+  animation: wx-fog 30s ease-in-out infinite alternate;
+}
+@keyframes wx-fog { to { transform: translateY(40px); } }
+
+.wx-rain i {
+  position: absolute; top: -12%; width: 1.2px; height: 70px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0), rgba(220, 235, 255, 0.85));
+  transform: rotate(10deg);
+  animation: wx-fall linear infinite;
+}
+@keyframes wx-fall { to { transform: translate(-22vh, 125vh) rotate(10deg); } }
+
+.wx-snow i { position: absolute; top: -4%; border-radius: 50%; background: #fff; filter: blur(0.6px); animation: wx-snow linear infinite; }
+@keyframes wx-snow {
+  0% { transform: translate(0, 0); }
+  50% { transform: translate(24px, 55vh); }
+  100% { transform: translate(-10px, 110vh); }
+}
+
+.wx-flash { position: absolute; inset: 0; background: rgba(220, 230, 255, 0.5); opacity: 0; animation: wx-flash 9s infinite; }
+@keyframes wx-flash { 0%, 91%, 93.5%, 96%, 100% { opacity: 0; } 92% { opacity: 0.65; } 95% { opacity: 0.4; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .wx-sky * { animation: none !important; }
+  .wx-rain, .wx-snow { display: none; }
+}
+
+/* ── 왼쪽 도시 목록 ───────────────────── */
+.wx-side {
+  position: relative; z-index: 3; flex: none;
+  width: 272px; display: flex; flex-direction: column;
+  background: rgba(10, 14, 26, 0.28);
+  backdrop-filter: blur(40px) saturate(1.6);
+  -webkit-backdrop-filter: blur(40px) saturate(1.6);
+  border-right: 0.5px solid rgba(255, 255, 255, 0.14);
+}
+:root[data-theme="dark"] .wx-side { background: rgba(6, 8, 14, 0.5); }
+.wx-side-head { display: flex; align-items: center; justify-content: space-between; padding: 16px 14px 8px 18px; }
+.wx-side-head h2 { margin: 0; font-size: 22px; font-weight: 700; letter-spacing: -0.02em; }
+.wx-icon-btn {
+  width: 30px; height: 30px; display: grid; place-items: center; padding: 0;
+  border: none; border-radius: 50%; background: rgba(255, 255, 255, 0.14);
+  transition: background 0.15s, transform 0.15s;
+}
+.wx-icon-btn:hover { background: rgba(255, 255, 255, 0.24); }
+.wx-icon-btn:active { transform: scale(0.92); }
+.wx-icon-btn:disabled { opacity: 0.5; }
+
+.wx-side-search { position: relative; padding: 4px 14px 10px; }
+.wx-search {
+  position: relative; z-index: 2; height: 34px; display: flex; align-items: center; gap: 7px; padding: 0 10px;
+  border-radius: 10px; background: rgba(255, 255, 255, 0.14); color: rgba(255, 255, 255, 0.7);
+  transition: background 0.15s, box-shadow 0.15s;
+}
+.wx-search:focus-within { background: rgba(255, 255, 255, 0.2); box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.12); }
+.wx-search input { flex: 1; min-width: 0; height: 100%; border: none; outline: none; background: transparent; color: #fff; font-size: 14px; }
+.wx-search input::placeholder { color: rgba(255, 255, 255, 0.6); }
+.wx-x { width: 18px; height: 18px; padding: 0; border: none; border-radius: 50%; background: rgba(255, 255, 255, 0.35); color: rgba(0, 0, 0, 0.6) !important; font-size: 13px; line-height: 18px; }
+.wx-results {
+  position: absolute; z-index: 5; left: 14px; right: 14px; top: 44px; max-height: 340px; overflow-y: auto;
+  padding: 6px; border-radius: 12px;
+  background: rgba(30, 36, 52, 0.82); backdrop-filter: blur(30px) saturate(1.5); -webkit-backdrop-filter: blur(30px) saturate(1.5);
+  border: 0.5px solid rgba(255, 255, 255, 0.16); box-shadow: 0 18px 40px -12px rgba(0, 0, 0, 0.5);
+  animation: wx-pop 0.16s ease-out;
+}
+@keyframes wx-pop { from { opacity: 0; transform: translateY(-4px) scale(0.98); } }
+.wx-result { width: 100%; display: flex; flex-direction: column; align-items: flex-start; gap: 1px; padding: 8px 10px; border: none; border-radius: 8px; background: transparent; text-align: left; }
+.wx-result:hover, .wx-result:first-child { background: rgba(255, 255, 255, 0.1); }
+.wx-result b { font-size: 14px; font-weight: 600; }
+.wx-result span { font-size: 12px; color: rgba(255, 255, 255, 0.6); }
+.wx-hint { margin: 0; padding: 10px; font-size: 13px; color: rgba(255, 255, 255, 0.65); }
+.wx-dim { position: absolute; inset: 0; }
+
+.wx-cities { flex: 1; overflow-y: auto; padding: 2px 14px 16px; display: flex; flex-direction: column; gap: 8px; }
+.wx-cities::-webkit-scrollbar-thumb, .wx-main::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.2); }
+.wx-city {
+  position: relative; flex: none; border-radius: 14px; overflow: hidden;
+  background: rgba(255, 255, 255, 0.1);
+  box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.18), 0 4px 14px -6px rgba(0, 0, 0, 0.35);
+  transition: transform 0.18s ease, box-shadow 0.18s ease;
+}
+:root[data-theme="dark"] .wx-city { filter: brightness(0.85); }
+.wx-city:hover { transform: translateY(-1px); }
+.wx-city.on { box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.9), 0 6px 18px -6px rgba(0, 0, 0, 0.45); }
+.wx-city-btn { width: 100%; display: flex; flex-direction: column; gap: 14px; padding: 11px 13px 10px; border: none; background: linear-gradient(180deg, rgba(0, 0, 0, 0) 40%, rgba(0, 0, 0, 0.1)); text-align: left; }
+.wx-city-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+.wx-city-top > span { display: flex; flex-direction: column; min-width: 0; }
+.wx-city-top b { font-size: 16px; font-weight: 700; letter-spacing: -0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wx-city-top small { font-size: 12px; font-weight: 500; opacity: 0.85; }
+.wx-city-top strong { font-size: 34px; font-weight: 300; line-height: 1; letter-spacing: -0.03em; }
+.wx-city-bot { display: flex; justify-content: space-between; gap: 6px; font-size: 12px; font-weight: 500; opacity: 0.9; white-space: nowrap; }
+.wx-city-bot span:first-child { overflow: hidden; text-overflow: ellipsis; }
+.wx-city-del {
+  position: absolute; top: 7px; right: 7px; width: 20px; height: 20px; padding: 0; border: none; border-radius: 50%;
+  background: rgba(0, 0, 0, 0.35); font-size: 14px; line-height: 20px; opacity: 0; transform: scale(0.8);
+  transition: opacity 0.15s, transform 0.15s;
+}
+.wx-city:hover .wx-city-del { opacity: 1; transform: none; }
+.wx-city:hover .wx-city-top strong { opacity: 0; }
+.wx-city-top strong { transition: opacity 0.15s; }
+
+.wx-side-scrim { display: none; }
+
+/* ── 오른쪽 날씨 ─────────────────────── */
+.wx-main { position: relative; z-index: 1; flex: 1; min-width: 0; overflow-y: auto; overflow-x: hidden; container-type: inline-size; }
+.wx-content { max-width: 820px; margin: 0 auto; padding: 0 24px 28px; animation: wx-in 0.45s ease-out; }
+@keyframes wx-in { from { opacity: 0; transform: translateY(8px); } }
+
+.wx-mini {
+  position: sticky; top: 0; z-index: 4; height: 52px; display: flex; align-items: center; justify-content: center;
+  margin-bottom: -52px; pointer-events: none;
+}
+.wx-mini-t {
+  font-size: 15px; font-weight: 600; opacity: 0; transform: translateY(6px); transition: opacity 0.25s, transform 0.25s;
+  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.18);
+}
+.wx-mini-t i { font-style: normal; opacity: 0.5; margin: 0 4px; }
+/* 내리면 카드가 위 제목 밑으로 스르르 사라져요 */
+.wx-main.scrolled .wx-content { mask-image: linear-gradient(180deg, transparent var(--wx-cut, 0px), #000 calc(var(--wx-cut, 0px) + 22px)); }
+.wx-mini.on .wx-mini-t { opacity: 1; transform: none; }
+.wx-list-btn { position: absolute; left: 14px; display: none; pointer-events: auto; }
+
+.wx-hero { text-align: center; padding: 54px 0 34px; transform-origin: 50% 0; text-shadow: 0 1px 14px rgba(0, 0, 0, 0.12); }
+.wx-here { font-size: 13px; font-weight: 600; letter-spacing: 0.02em; opacity: 0.85; margin-bottom: 2px; }
+.wx-hero h1 { margin: 0; font-size: 34px; font-weight: 500; letter-spacing: -0.01em; }
+.wx-temp { position: relative; display: inline-block; font-size: 104px; font-weight: 200; line-height: 1; letter-spacing: -0.04em; margin: 4px 0 4px 0.25em; font-variant-numeric: tabular-nums; }
+.wx-temp span { position: absolute; left: 100%; top: 0; font-weight: 200; }
+.wx-cond { font-size: 21px; font-weight: 500; opacity: 0.92; }
+.wx-hilo { font-size: 19px; font-weight: 500; margin-top: 3px; white-space: pre; }
+
+.wx-note { margin: -16px auto 18px; width: fit-content; padding: 7px 14px; border-radius: 999px; font-size: 12.5px; font-weight: 500; background: rgba(0, 0, 0, 0.2); border: 0.5px solid rgba(255, 255, 255, 0.18); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); }
+
+/* 카드 격자: 넓으면 4칸 (10일 예보가 왼쪽 2x2), 좁으면 2칸 */
+.wx-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.wx-card {
+  position: relative; min-width: 0; box-sizing: border-box; padding: 11px 14px 13px; border-radius: 16px;
+  background: var(--wx-tint);
+  backdrop-filter: blur(28px) saturate(1.5); -webkit-backdrop-filter: blur(28px) saturate(1.5);
+  box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.16);
+  display: flex; flex-direction: column;
+}
+.wx-card-h {
+  display: flex; align-items: center; gap: 6px; margin: 0 0 8px; padding-bottom: 7px;
+  font-size: 12px; font-weight: 600; letter-spacing: 0.01em; color: rgba(255, 255, 255, 0.6);
+  border-bottom: 0.5px solid rgba(255, 255, 255, 0.16);
+}
+.wx-tile .wx-card-h { border-bottom: none; padding-bottom: 0; margin-bottom: 6px; }
+.wx-skel { min-height: 160px; animation: wx-skel 1.4s ease-in-out infinite; }
+.wx-daily.wx-skel { min-height: 380px; }
+@keyframes wx-skel { 50% { opacity: 0.55; } }
+
+/* 시간별 */
+.wx-hourly { grid-column: 1 / -1; padding-bottom: 6px; }
+.wx-summary { margin: 0 0 8px; padding-bottom: 10px; font-size: 14px; font-weight: 500; line-height: 1.4; border-bottom: 0.5px solid rgba(255, 255, 255, 0.16); }
+.wx-hourly .wx-card-h { border-bottom: none; padding-bottom: 0; margin-bottom: 4px; }
+.wx-hours { display: flex; gap: 0; overflow-x: auto; scrollbar-width: none; margin: 0 -14px; padding: 2px 6px 6px; cursor: grab; }
+.wx-hours:active { cursor: grabbing; }
+.wx-hours::-webkit-scrollbar { display: none; }
+.wx-hour { flex: none; min-width: 58px; padding: 4px 4px; display: flex; flex-direction: column; align-items: center; gap: 7px; }
+.wx-hour-t { font-size: 12.5px; font-weight: 600; white-space: nowrap; }
+.wx-hour:first-child .wx-hour-t { font-weight: 700; }
+.wx-hour-g { position: relative; height: 40px; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.wx-hour-g em, .wx-day-g em { font-style: normal; font-size: 11px; font-weight: 700; color: #7fd4ff; line-height: 1; margin-top: 1px; }
+.wx-hour-v { font-size: 17px; font-weight: 500; white-space: nowrap; }
+.wx-hour.sun .wx-hour-v { font-size: 13px; font-weight: 600; padding-top: 3px; }
+
+/* 10일 */
+.wx-daily { grid-column: span 2; grid-row: span 2; }
+.wx-days { list-style: none; margin: 0; padding: 0; flex: 1; display: flex; flex-direction: column; }
+.wx-day { flex: 1; min-height: 40px; display: grid; grid-template-columns: 48px 40px 38px 1fr 38px; align-items: center; gap: 8px; border-top: 0.5px solid rgba(255, 255, 255, 0.14); }
+.wx-day:first-child { border-top: none; }
+.wx-day-n { font-size: 16px; font-weight: 600; }
+.wx-day-g { display: flex; flex-direction: column; align-items: center; }
+.wx-day-lo { font-size: 16px; font-weight: 500; text-align: right; color: rgba(255, 255, 255, 0.55); }
+.wx-day-hi { font-size: 16px; font-weight: 500; text-align: right; }
+.wx-range { position: relative; height: 4px; border-radius: 3px; background: rgba(0, 0, 0, 0.18); }
+.wx-range i { position: absolute; top: 0; bottom: 0; border-radius: 3px; }
+.wx-range b { position: absolute; top: 50%; width: 7px; height: 7px; margin: -3.5px 0 0 -3.5px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 2px var(--wx-disc), 0 0 0 2.5px rgba(0, 0, 0, 0.15); }
+
+/* 작은 타일 */
+.wx-tile { min-height: 176px; }
+.wx-big { font-size: 32px; font-weight: 500; line-height: 1.05; letter-spacing: -0.01em; }
+.wx-big-time { font-size: 26px; }
+.wx-big-sub { font-size: 18px; font-weight: 600; margin-top: 2px; }
+.wx-foot { margin: auto 0 0; padding-top: 8px; font-size: 12.5px; font-weight: 500; line-height: 1.35; color: rgba(255, 255, 255, 0.92); }
+.wx-meter { position: relative; display: block; height: 5px; border-radius: 3px; margin-top: 12px; }
+.wx-meter b { position: absolute; top: 50%; width: 9px; height: 9px; margin: -4.5px 0 0 -4.5px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 2px var(--wx-disc); }
+.wx-sunwrap { position: relative; height: 44%; margin-top: 10px; }
+.wx-sunarc { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.wx-sundot {
+  position: absolute; width: 10px; height: 10px; margin: -5px 0 0 -5px; border-radius: 50%; background: #fff;
+  box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.25), 0 0 14px 3px rgba(255, 255, 255, 0.55);
+}
+.wx-compass { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; }
+.wx-compass svg { height: 100%; max-height: 150px; aspect-ratio: 1; overflow: visible; }
+
+.wx-footer { margin-top: 22px; text-align: center; font-size: 12px; line-height: 1.6; color: rgba(255, 255, 255, 0.7); }
+.wx-footer button { padding: 0; border: none; background: none; text-decoration: underline; text-underline-offset: 2px; }
+
+.wx-toast {
+  position: absolute; z-index: 10; left: 50%; bottom: 22px; transform: translateX(-50%);
+  padding: 10px 16px; border-radius: 12px; font-size: 13px; font-weight: 500;
+  background: rgba(20, 24, 36, 0.8); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
+  box-shadow: 0 10px 30px -10px rgba(0, 0, 0, 0.5); animation: wx-pop 0.2s ease-out;
+}
+
+/* ── 창이 좁을 때 ────────────────────── */
+@container wx (max-width: 760px) {
+  .wx-side {
+    position: absolute; top: 0; bottom: 0; left: 0; width: min(300px, 86%);
+    transform: translateX(-102%); transition: transform 0.3s cubic-bezier(0.2, 0.8, 0.2, 1);
+    background: rgba(16, 20, 34, 0.62); box-shadow: 12px 0 40px -10px rgba(0, 0, 0, 0.45);
+  }
+  .wx.side-open .wx-side { transform: none; }
+  .wx-side-scrim { position: absolute; inset: 0; z-index: 2; border: none; padding: 0; background: rgba(0, 0, 0, 0.25); }
+  .wx.side-open .wx-side-scrim { display: block; }
+  .wx-list-btn { display: grid; }
+  .wx-hero { padding-top: 58px; }
+}
+@container (max-width: 640px) {
+  .wx-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .wx-daily { grid-row: auto; }
+  .wx-content { padding: 0 14px 22px; }
+  .wx-temp { font-size: 92px; }
+}

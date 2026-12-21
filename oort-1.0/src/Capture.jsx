@@ -120,7 +120,7 @@ export default function Capture() {
 }
 
 const s = {
-  page: { position: "fixed", inset: 0, cursor: "crosshair", userSelect: "none", overflow: "hidden", fontFamily: "'Malgun Gothic', sans-serif" },
+  page: { position: "fixed", inset: 0, cursor: "crosshair", userSelect: "none", overflow: "hidden", fontFamily: "var(--font)" },
   shot: { position: "absolute", inset: 0, width: "100vw", height: "100vh", display: "block" },
   dim: { position: "absolute", inset: 0, background: "rgba(0,0,0,0.35)", display: "flex", justifyContent: "center", alignItems: "flex-start" },
   hint: { marginTop: 40, padding: "8px 16px", borderRadius: 8, background: "rgba(0,0,0,0.7)", color: "#fff", fontSize: 15 },

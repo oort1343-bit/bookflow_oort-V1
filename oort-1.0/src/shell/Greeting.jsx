@@ -40,5 +40,5 @@ export default function Greeting() {
 
 const s = {
   wrap: { position: "absolute", left: 0, right: 0, top: "38%", transform: "translateY(-50%)", display: "flex", justifyContent: "center", padding: "0 40px", pointerEvents: "none" },
-  text: { margin: 0, textAlign: "center", fontSize: 46, fontWeight: 700, letterSpacing: -1.5, lineHeight: 1.25, color: "var(--text)", opacity: 0.85, fontFamily: "-apple-system, 'SF Pro Display', 'Inter', 'Pretendard', 'Malgun Gothic', sans-serif" },
+  text: { margin: 0, textAlign: "center", fontSize: 44, fontWeight: 650, letterSpacing: "-0.035em", lineHeight: 1.2, color: "var(--home-text)", fontFamily: "var(--font)" },
 };

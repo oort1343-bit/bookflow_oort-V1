@@ -47,13 +47,21 @@ function createMainWindow() {
     title: APP_TITLE,
     frame: false,       // 윈도우 기본 창 틀 없애기 (윗줄은 src/App.jsx 에서 직접 그려요)
     transparent: true,  // 둥근 모서리 바깥이 안 보이게
-    webPreferences: { preload: path.join(__dirname, "preload.cjs") },
+    // webviewTag: 앱 창 안에 인스타그램, 유튜브 뮤직 같은 웹사이트를 띄우는 <webview> 를 쓸 수 있게
+    webPreferences: { preload: path.join(__dirname, "preload.cjs"), webviewTag: true },
   });
   mainWin.on("page-title-updated", (e) => e.preventDefault()); // 창 제목은 항상 APP_TITLE
+  // Ctrl+W, F11 은 일렉트론 기본 메뉴(오르트 전체 닫기, 전체 화면) 대신 화면으로 보내요.
+  // 화면(src/App.jsx)에서 Ctrl+W 는 앱 창 닫기, F11 은 앱 창 크게/원래대로
+  mainWin.webContents.on("before-input-event", (_e, input) => {
+    const key = input.key.toLowerCase();
+    mainWin.webContents.setIgnoreMenuShortcuts(((input.control || input.meta) && key === "w") || key === "f11");
+  });
   loadPage(mainWin);
   mainWin.on("closed", () => {
     mainWin = null;
     normalBounds = null;
+    fullBounds = null;
   });
 }
 
@@ -64,6 +72,7 @@ ipcMain.on("win-control", (_event, action) => {
   if (action === "close") mainWin.close();
   if (action === "minimize") mainWin.minimize();
   if (action === "maximize") {
+    if (fullBounds) return setFull(false); // 전체 화면이면 최대화 버튼은 "원래대로"
     if (normalBounds) {
       mainWin.setBounds(normalBounds); // 원래 크기로
       normalBounds = null;
@@ -74,6 +83,31 @@ ipcMain.on("win-control", (_event, action) => {
     mainWin.webContents.send("win-maximized", !!normalBounds);
   }
 });
+
+// 🖥 전체 화면: 윈도우 작업 표시줄까지 덮어요 (F11, 설정 스위치 → src/shell/fullscreen.js)
+// 투명·테두리 없는 창이라 setFullScreen 이 안 먹는 경우를 대비해 화면 크기로 직접 맞추기도 해요.
+let fullBounds = null; // 전체 화면 전의 창 위치와 크기 (전체 화면이 아니면 null)
+function setFull(on) {
+  if (!mainWin || mainWin.isDestroyed()) return;
+  if (on && !fullBounds) {
+    if (normalBounds) {
+      mainWin.setBounds(normalBounds); // 최대화 상태였으면 먼저 풀기
+      normalBounds = null;
+    }
+    fullBounds = mainWin.getBounds();
+    const area = screen.getDisplayMatching(fullBounds).bounds; // workArea 가 아니라 작업 표시줄 자리까지 포함
+    mainWin.setFullScreen(true);
+    mainWin.setBounds(area);
+  } else if (!on && fullBounds) {
+    const back = fullBounds;
+    fullBounds = null;
+    mainWin.setFullScreen(false);
+    mainWin.setBounds(back);
+  }
+  mainWin.webContents.send("win-fullscreen", !!fullBounds);
+  mainWin.webContents.send("win-maximized", !!fullBounds || !!normalBounds); // 둥근 모서리 끄기/켜기
+}
+ipcMain.on("set-fullscreen", (_event, on) => setFull(on));
 
 // 포스트잇 창 (x, y를 주면 그 위치에, w, h를 주면 그 크기로)
 function openSticky(id, opts = {}) {
@@ -254,6 +288,15 @@ ipcMain.handle("read-capture", (_event, file) => {
   return "data:image/png;base64," + fs.readFileSync(p).toString("base64");
 });
 
+// 🖼 갤러리에 그림 파일 추가 (화면에서 PNG 로 바꿔서 보내줘요) → 캡쳐 폴더에 저장하고 파일 이름을 돌려줘요
+let importCount = 0;
+ipcMain.handle("gallery-import", (_event, dataUrl) => {
+  if (typeof dataUrl !== "string" || !dataUrl.startsWith("data:image/png;base64,")) return null;
+  const file = `img-${Date.now()}-${importCount++}.png`;
+  fs.writeFileSync(path.join(capDir(), file), Buffer.from(dataUrl.split(",")[1], "base64"));
+  return file;
+});
+
 // 캡쳐 메모를 지우면 그림 파일도 지우기
 ipcMain.on("delete-capture", (_event, file) => {
   fs.rm(path.join(capDir(), path.basename(file)), { force: true }, () => {});
@@ -293,6 +336,50 @@ app.on("second-instance", () => {
   if (mainWin.isMinimized()) mainWin.restore();
   mainWin.show();
   mainWin.focus();
+});
+
+// 🌐 앱 창 안의 웹사이트 (src/shared/WebApp.jsx 의 <webview>)
+// 정해 둔 사이트만 열 수 있고, 로그인은 사이트마다 따로 기억돼요 (partition "persist:...").
+const WEB_SITES = /^https:\/\/([a-z0-9-]+\.)*(instagram\.com|facebook\.com|youtube\.com|google\.com|google\.co\.kr|gstatic\.com|googleusercontent\.com)(\/|$)/i;
+// 일렉트론 이름을 빼고 보통 크롬처럼 보이게 (사이트가 "지원하지 않는 브라우저" 라고 막지 않게)
+const CHROME_UA = `Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${process.versions.chrome.split(".")[0]}.0.0.0 Safari/537.36`;
+// 사이트별 저장소(session) 전체를 보통 크롬처럼: 요청 머리말의 브라우저 이름까지 바꿔요.
+// (유튜브 뮤직은 "Google Chrome" 이 아니면 일반 유튜브로 보내 버려요)
+const chromeSessions = new WeakSet();
+function fakeChrome(ses) {
+  if (chromeSessions.has(ses)) return;
+  chromeSessions.add(ses);
+  ses.setUserAgent(CHROME_UA);
+  const v = process.versions.chrome.split(".")[0];
+  const brands = `"Chromium";v="${v}", "Google Chrome";v="${v}", "Not_A Brand";v="24"`;
+  ses.webRequest.onBeforeSendHeaders((details, callback) => {
+    const h = details.requestHeaders;
+    h["User-Agent"] = CHROME_UA;
+    if (h["sec-ch-ua"] || h["Sec-CH-UA"]) {
+      delete h["Sec-CH-UA"];
+      h["sec-ch-ua"] = brands;
+    }
+    callback({ requestHeaders: h });
+  });
+}
+app.on("web-contents-created", (_event, contents) => {
+  // 웹사이트 창을 붙일 때: 오르트 기능(preload)은 못 쓰게, 정해 둔 사이트만
+  contents.on("will-attach-webview", (event, webPreferences, params) => {
+    delete webPreferences.preload;
+    webPreferences.nodeIntegration = false;
+    webPreferences.contextIsolation = true;
+    webPreferences.sandbox = true;
+    if (!WEB_SITES.test(params.src || "")) event.preventDefault();
+  });
+  if (contents.getType() !== "webview") return;
+  contents.setUserAgent(CHROME_UA);
+  fakeChrome(contents.session);
+  // 새 창으로 열리는 링크: 정해 둔 사이트면 같은 창에서, 아니면 평소 브라우저로
+  contents.setWindowOpenHandler(({ url }) => {
+    if (WEB_SITES.test(url)) contents.loadURL(url);
+    else if (/^https?:\/\//.test(url)) shell.openExternal(url);
+    return { action: "deny" };
+  });
 });
 
 app.whenReady().then(() => {

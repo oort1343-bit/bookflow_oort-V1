@@ -9,5 +9,10 @@ import gallery from "./gallery/index.jsx";
 import capture from "./capture/index.jsx";
 import settings from "./settings/index.jsx";
 import archive from "./archive/index.jsx";
+import weather from "./weather/index.jsx";
+import instagram from "./instagram/index.jsx";
+import ytmusic from "./ytmusic/index.jsx";
+import vault from "./vault/index.jsx";
+import ai from "./ai/index.jsx";
 
-export default [memo, checklist, code, gallery, archive, capture, settings];
+export default [memo, checklist, code, gallery, archive, weather, capture, instagram, ytmusic, vault, ai, settings];

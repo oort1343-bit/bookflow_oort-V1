@@ -1,6 +1,6 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import Icon from "../../shared/Icon.jsx";
-import { useMemos } from "../../shared/store.js";
+import { useMemos, addMemo } from "../../shared/store.js";
 import { capUrl } from "../../copyImage.js";
 import Viewer from "./Viewer.jsx";
 
@@ -10,6 +10,17 @@ const SIZES = [
   { key: "medium", label: "보통", px: 170 },
   { key: "large", label: "크게", px: 260 },
 ];
+
+// 그림 파일 하나를 PNG 로 바꾸기 (jpg, webp, gif, bmp 등 브라우저가 열 수 있는 그림이면 다 돼요)
+async function toPng(file) {
+  const bmp = await createImageBitmap(file);
+  const c = document.createElement("canvas");
+  c.width = bmp.width;
+  c.height = bmp.height;
+  c.getContext("2d").drawImage(bmp, 0, 0);
+  bmp.close();
+  return c.toDataURL("image/png");
+}
 
 // 날짜 제목 만들기: 오늘 / 어제 / 12월 5일 (금)
 function dayLabel(time) {
@@ -26,6 +37,40 @@ export default function Gallery({ payload }) {
   const images = useMemos().filter((m) => m.type === "image").sort((a, b) => b.id - a.id);
   const [openId, setOpenId] = useState(payload?.openId ?? null);
   const [size, setSize] = useState(() => localStorage.getItem("gallerySize") || "medium");
+  const [importing, setImporting] = useState(0); // 추가 중인 그림 수
+  const [dragOver, setDragOver] = useState(false);
+  const [notice, setNotice] = useState("");
+  const fileRef = useRef(null);
+  const canImport = !!window.electronAPI?.importImage;
+
+  // 📥 그림 파일 추가 (버튼 또는 끌어다 놓기)
+  async function importFiles(list) {
+    const files = [...list].filter((f) => f.type.startsWith("image/"));
+    if (!files.length) {
+      setNotice("그림 파일만 넣을 수 있어요");
+      return;
+    }
+    setImporting(files.length);
+    let ok = 0;
+    for (const f of files) {
+      try {
+        const file = await window.electronAPI.importImage(await toPng(f));
+        if (file) {
+          addMemo({ type: "image", file });
+          ok += 1;
+        }
+      } catch (err) {
+        console.log("그림 추가 실패:", f.name, err);
+      }
+      setImporting((n) => n - 1);
+    }
+    setNotice(ok === files.length ? `${ok}장을 추가했어요` : `${ok}장 추가, ${files.length - ok}장은 열 수 없는 그림이었어요`);
+  }
+  useEffect(() => {
+    if (!notice) return;
+    const t = setTimeout(() => setNotice(""), 2600);
+    return () => clearTimeout(t);
+  }, [notice]);
 
   // 방금 캡쳐해서 넘어온 경우 그 그림을 바로 열기
   useEffect(() => {
@@ -63,11 +108,34 @@ export default function Gallery({ payload }) {
   }
 
   return (
-    <div style={s.page}>
+    <div
+      style={s.page}
+      onDragOver={(e) => {
+        if (!canImport || !e.dataTransfer.types.includes("Files")) return;
+        e.preventDefault();
+        setDragOver(true);
+      }}
+      onDragLeave={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget)) setDragOver(false);
+      }}
+      onDrop={(e) => {
+        if (!canImport || !e.dataTransfer.files.length) return;
+        e.preventDefault();
+        setDragOver(false);
+        importFiles(e.dataTransfer.files);
+      }}
+    >
+      {dragOver && (
+        <div style={s.dropLayer}>
+          <Icon name="upload" size={36} stroke={1.6} />
+          <span>여기에 놓으면 갤러리에 추가돼요</span>
+        </div>
+      )}
+      {(notice || importing > 0) && <div style={s.notice}>{importing > 0 ? `그림 ${importing}장 추가하는 중…` : notice}</div>}
       <header style={s.header}>
         <div>
           <h1 style={s.h1}>갤러리</h1>
-          <div style={s.count}>캡쳐 {images.length}장</div>
+          <div style={s.count}>그림 {images.length}장</div>
         </div>
         <div style={s.tools}>
           <div style={s.seg} role="group" aria-label="그림 크기">
@@ -82,6 +150,24 @@ export default function Gallery({ payload }) {
               </button>
             ))}
           </div>
+          {canImport && (
+            <>
+              <input
+                ref={fileRef}
+                type="file"
+                accept="image/*"
+                multiple
+                hidden
+                onChange={(e) => {
+                  importFiles(e.target.files);
+                  e.target.value = "";
+                }}
+              />
+              <button className="ui-btn" style={{ height: 34 }} onClick={() => fileRef.current?.click()}>
+                <Icon name="plus" size={16} /> 파일 추가
+              </button>
+            </>
+          )}
           {window.electronAPI && (
             <button style={s.capBtn} onClick={() => window.electronAPI.startCapture()}>
               <Icon name="camera" size={17} /> 캡쳐하기
@@ -94,8 +180,8 @@ export default function Gallery({ payload }) {
         {images.length === 0 && (
           <div style={s.empty}>
             <Icon name="image" size={44} stroke={1.4} />
-            <p style={{ margin: "12px 0 4px", fontWeight: 600, color: "var(--text)" }}>아직 캡쳐한 그림이 없어요</p>
-            <p style={{ margin: 0 }}>Ctrl + Shift + Q 를 누르거나 아래 캡쳐 버튼을 눌러 보세요</p>
+            <p style={{ margin: "12px 0 4px", fontWeight: 600, color: "var(--text)" }}>아직 그림이 없어요</p>
+            <p style={{ margin: 0 }}>Ctrl + Shift + Q 로 캡쳐하거나, "파일 추가" 를 누르거나, 그림 파일을 여기로 끌어다 놓아 보세요</p>
           </div>
         )}
 
@@ -118,15 +204,17 @@ export default function Gallery({ payload }) {
 }
 
 const s = {
-  page: { flex: 1, minHeight: 0, display: "flex", flexDirection: "column" },
+  page: { position: "relative", flex: 1, minHeight: 0, display: "flex", flexDirection: "column" },
+  dropLayer: { position: "absolute", inset: 10, zIndex: 5, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 12, borderRadius: 14, border: "2px dashed var(--accent-btn)", background: "color-mix(in srgb, var(--win) 85%, var(--accent-btn))", color: "var(--accent)", fontSize: 15, fontWeight: 600, pointerEvents: "none" },
+  notice: { position: "absolute", left: "50%", bottom: 18, zIndex: 6, transform: "translateX(-50%)", padding: "8px 14px", borderRadius: 10, background: "var(--tip)", color: "var(--tip-text)", boxShadow: "0 0 0 0.5px var(--dock-line), 0 8px 24px rgba(0,0,0,0.2)", fontSize: 13, fontWeight: 500, whiteSpace: "nowrap" },
   header: { flex: "none", display: "flex", justifyContent: "space-between", alignItems: "flex-end", flexWrap: "wrap", gap: 12, padding: "20px 28px 14px" },
-  h1: { margin: 0, fontSize: 24, fontWeight: 700 },
+  h1: { margin: 0, fontSize: 26, fontWeight: 700, letterSpacing: "-0.02em" },
   count: { marginTop: 2, fontSize: 13, color: "var(--sub)" },
   tools: { display: "flex", alignItems: "center", gap: 10 },
   seg: { display: "flex", padding: 3, borderRadius: 11, background: "var(--hover)" },
   segBtn: { padding: "6px 12px", border: "none", borderRadius: 8, background: "transparent", color: "var(--sub)", fontSize: 13 },
   segOn: { background: "var(--input)", color: "var(--text)", fontWeight: 600, boxShadow: "0 1px 3px rgba(0,0,0,0.15)" },
-  capBtn: { display: "flex", alignItems: "center", gap: 6, height: 36, padding: "0 14px", border: "none", borderRadius: 11, background: "var(--accent-btn)", color: "#fff", fontSize: 13, fontWeight: 600 },
+  capBtn: { display: "flex", alignItems: "center", gap: 6, height: 34, padding: "0 14px", border: "none", borderRadius: 8, background: "var(--accent-btn)", color: "#fff", fontSize: 13, fontWeight: 600 },
   scroll: { flex: 1, minHeight: 0, overflowY: "auto", padding: "0 28px 16px" },
   day: { margin: "0 0 10px", fontSize: 14, fontWeight: 700 },
   grid: { display: "grid", gap: 6 },

@@ -1,0 +1,172 @@
+/* 🌌 미래 모드 (Future) — 궤도 위의 유리
+   이 파일의 규칙은 전부 :root[data-style="future"] 안에서만 작동해요.
+   설정 > 모양 > "미래 모드 (실험)" 을 끄면 이 파일은 아무 데도 영향을 주지 않아요. 기본(Origin) 값은 src/theme.css 에 있어요.
+   원칙: 보라와 청록은 넓은 면에 칠하지 않고, 유리 가장자리와 아래에 맺히는 빛으로만 써요. 넓은 면은 늘 깊은 남색이에요.
+   아이콘 그림: futureArt.jsx · 시안 보드: notes/future-ideas.md 에 링크 */
+
+:root[data-style="future"] {
+  /* 미래 전용 색 이름 (이 파일 안에서만 써요) */
+  --fx-night: #070a17;
+  --fx-navy: #121630;
+  --fx-violet: #7c5cff;
+  --fx-lavender: #a78bfa;
+  --fx-cyan: #8fe3ff;
+  --fx-emerald: #5ef2c2;
+  --fx-rim: inset 0 1px 0 rgba(143, 227, 255, 0.32), inset 0 0 0 0.5px rgba(167, 139, 250, 0.22);
+  --fx-spring: cubic-bezier(0.22, 1.3, 0.36, 1);
+
+  /* 바탕 */
+  --win: rgba(16, 20, 44, 0.9);
+  --side: rgba(12, 15, 34, 0.6);
+  --card: rgba(255, 255, 255, 0.045);
+  --group: #0b0e22;
+  --stage: #070a17;
+
+  /* 글자 */
+  --text: #e8ecff;
+  --sub: #a3abd3;
+  --faint: #6d75a0;
+
+  /* 선, 칸 */
+  --line: rgba(143, 227, 255, 0.09);
+  --line-strong: rgba(143, 227, 255, 0.18);
+  --hover: rgba(143, 227, 255, 0.07);
+  --input: rgba(255, 255, 255, 0.06);
+  --input-line: rgba(143, 227, 255, 0.16);
+
+  /* 강조: 글자는 청록, 버튼과 선택은 보라 */
+  --accent: #8fe3ff;
+  --accent-btn: #7c5cff;
+  --accent-soft: rgba(124, 92, 255, 0.24);
+  --sel: rgba(143, 227, 255, 0.08);
+  --danger: #ff7a9a;
+  --ok: #5ef2c2;
+
+  /* 창 */
+  --win-line: rgba(143, 227, 255, 0.14);
+  --win-shadow: var(--fx-rim), 0 30px 70px -12px rgba(0, 0, 0, 0.75), 0 0 70px -22px rgba(124, 92, 255, 0.55);
+  --bar: rgba(14, 18, 40, 0.72);
+
+  /* 독, 유리 */
+  --dock: rgba(14, 18, 40, 0.55);
+  --dock-line: rgba(143, 227, 255, 0.16);
+  --glass: rgba(14, 18, 40, 0.55);
+  --glass-line: rgba(143, 227, 255, 0.18);
+  --glass-shadow: var(--fx-rim), 0 20px 50px -10px rgba(0, 0, 0, 0.8);
+  --tip: rgba(18, 22, 48, 0.92);
+  --tip-text: #e8ecff;
+
+  /* 홈 */
+  --home-bg: #070a17;
+  --home-text: rgba(232, 236, 255, 0.94);
+  --home-shadow: 0 0 24px rgba(124, 92, 255, 0.35);
+  --launcher-dim: rgba(5, 7, 18, 0.55);
+
+  /* 모양 */
+  --r-xl: 20px;
+  --dur-base: 280ms;
+
+  color-scheme: dark;
+}
+/* 배경 그림이 정한 글자 밝기(data-home-tone)보다 미래 모드가 이겨요 */
+:root[data-style="future"][data-home-tone] { --home-text: rgba(232, 236, 255, 0.94); --home-shadow: 0 0 24px rgba(124, 92, 255, 0.35); }
+
+:root[data-style="future"] ::selection { background: rgba(124, 92, 255, 0.45); }
+:root[data-style="future"] :focus-visible { outline-color: rgba(143, 227, 255, 0.6); }
+
+/* 🌌 바탕화면: 깊은 밤하늘 + 별 + 궤도 두 줄 (고른 배경화면 대신) */
+:root[data-style="future"] .home-bg {
+  background:
+    radial-gradient(70% 60% at 18% 0%, rgba(58, 52, 150, 0.55), transparent 70%),
+    radial-gradient(60% 50% at 100% 100%, rgba(20, 90, 120, 0.35), transparent 70%),
+    linear-gradient(180deg, #0b0f2a 0%, #070a17 55%, #04060e 100%);
+}
+:root[data-style="future"] .home-bg > * { display: none; }
+:root[data-style="future"] .home-bg::before {
+  content: ""; position: absolute; inset: 0; pointer-events: none; opacity: 0.9;
+  background-image:
+    radial-gradient(1.2px 1.2px at 12% 18%, #fff, transparent),
+    radial-gradient(1px 1px at 28% 72%, rgba(255,255,255,0.8), transparent),
+    radial-gradient(1.4px 1.4px at 46% 12%, #fff, transparent),
+    radial-gradient(1px 1px at 63% 38%, rgba(255,255,255,0.7), transparent),
+    radial-gradient(1.3px 1.3px at 79% 22%, #fff, transparent),
+    radial-gradient(1px 1px at 88% 64%, rgba(255,255,255,0.75), transparent),
+    radial-gradient(1.2px 1.2px at 7% 58%, rgba(255,255,255,0.8), transparent),
+    radial-gradient(1px 1px at 37% 44%, rgba(255,255,255,0.6), transparent),
+    radial-gradient(1.5px 1.5px at 92% 9%, #cfe9ff, transparent),
+    radial-gradient(1px 1px at 55% 86%, rgba(255,255,255,0.6), transparent);
+  animation: fxTwinkle 6s ease-in-out infinite alternate;
+}
+:root[data-style="future"] .home-bg::after {
+  content: ""; position: absolute; left: -20%; right: -20%; top: 58%; height: 110%; opacity: 1; pointer-events: none;
+  border-radius: 50%;
+  border: 1px solid rgba(143, 227, 255, 0.12);
+  box-shadow: 0 0 0 70px transparent, 0 0 0 71px rgba(167, 139, 250, 0.1), inset 0 1px 40px rgba(124, 92, 255, 0.08);
+  background: none;
+}
+@keyframes fxTwinkle { from { opacity: 0.55; } to { opacity: 1; } }
+
+/* 🪟 앱 창: 유리 + 위쪽 청록 빛 + 아래로 번지는 보라 빛. 열릴 때 스프링 */
+:root[data-style="future"] .app-win {
+  border-radius: var(--r-xl) !important;
+  backdrop-filter: saturate(160%) blur(30px); -webkit-backdrop-filter: saturate(160%) blur(30px);
+}
+:root[data-style="future"] .app-win.pop { animation: fxOpen 0.5s var(--fx-spring) both; }
+@keyframes fxOpen {
+  0% { opacity: 0; transform: translateY(40px) scale(0.86); box-shadow: var(--fx-rim), 0 30px 70px -12px rgba(0, 0, 0, 0.75); }
+  60% { opacity: 1; }
+  100% { opacity: 1; transform: none; }
+}
+:root[data-style="future"] .traffic { box-shadow: inset 0 0 0 0.5px rgba(0, 0, 0, 0.3), 0 0 7px currentColor; color: rgba(0, 0, 0, 0.6); }
+
+/* 🚀 독: 남색 유리, 위쪽 빛 한 줄, 실행 중 점은 청록으로 숨 쉬기 */
+:root[data-style="future"] nav[aria-label="빠른 도구 모음"] {
+  border-radius: 26px !important; padding: 9px 10px 5px !important;
+  background: rgba(14, 18, 40, 0.55) !important;
+  backdrop-filter: saturate(160%) blur(26px) !important; -webkit-backdrop-filter: saturate(160%) blur(26px) !important;
+}
+:root[data-style="future"] .dock-slot > span[style*="var(--text)"],
+:root[data-style="future"] nav[aria-label="빠른 도구 모음"] > div > span[style*="var(--text)"] {
+  background: var(--fx-cyan) !important; opacity: 1 !important; box-shadow: 0 0 8px var(--fx-cyan);
+  animation: fxBreathe 3.6s ease-in-out infinite;
+}
+@keyframes fxBreathe { 0%, 100% { opacity: 0.55; } 50% { opacity: 1; } }
+:root[data-style="future"] .dock-btn { transition: transform 0.38s var(--fx-spring); }
+:root[data-style="future"] .dock-btn:hover .fx-icon { box-shadow: 0 0 0 0.5px rgba(143, 227, 255, 0.35), 0 10px 22px -6px rgba(0, 0, 0, 0.8), 0 0 26px -4px rgba(124, 92, 255, 0.6); }
+:root[data-style="future"] .dock-btn:focus-visible { outline-color: rgba(143, 227, 255, 0.7); }
+
+/* 🔷 아이콘 그림자 */
+:root[data-style="future"] .fx-icon { box-shadow: 0 0 0 0.5px rgba(143, 227, 255, 0.2), 0 2px 4px rgba(0, 0, 0, 0.5), 0 10px 20px -8px rgba(0, 0, 0, 0.85); transition: box-shadow 0.3s; }
+:root[data-style="future"] .fx-icon::after { box-shadow: none; }
+:root[data-style="future"] .fx-plain { background: transparent; color: #e8ecff; }
+
+/* ▔ 메뉴 막대, 제어 센터 */
+:root[data-style="future"] .menubar:not(.menubar-intro) {
+  background: rgba(10, 13, 32, 0.5);
+  box-shadow: inset 0 -1px 0 rgba(143, 227, 255, 0.12);
+}
+:root[data-style="future"] .cc { background: rgba(16, 20, 44, 0.78); box-shadow: var(--glass-shadow), 0 0 60px -20px rgba(124, 92, 255, 0.5); }
+:root[data-style="future"] .cc-tile, :root[data-style="future"] .cc-block { background: rgba(255, 255, 255, 0.045); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06); }
+:root[data-style="future"] .cc-tile.on .cc-dot { box-shadow: 0 0 12px rgba(124, 92, 255, 0.7); }
+
+/* 🧩 위젯, 스택 */
+:root[data-style="future"] .widget { background: rgba(14, 18, 40, 0.5); border-color: rgba(143, 227, 255, 0.14); }
+:root[data-style="future"] .clock-face { fill: rgba(255, 255, 255, 0.04); stroke: rgba(143, 227, 255, 0.25); }
+:root[data-style="future"] .clock-tick.big, :root[data-style="future"] .clock-hand { stroke: #e8ecff; }
+:root[data-style="future"] .clock-hand.min { stroke: var(--fx-cyan); }
+:root[data-style="future"] .clock-pin { fill: var(--fx-violet); }
+
+/* 🔁 디자인을 바꾸는 순간 (theme.js 의 setStyle 이 잠깐 붙여요) */
+:root.style-switching #root { animation: fxSwap 0.6s ease-out both; }
+@keyframes fxSwap { from { opacity: 0.35; filter: blur(6px) saturate(1.4); } to { opacity: 1; filter: none; } }
+
+/* 움직임 줄이기를 켠 사람에게는 조용하게 */
+@media (prefers-reduced-motion: reduce) {
+  :root[data-style="future"] .home-bg::before,
+  :root[data-style="future"] .app-win.pop,
+  :root[data-style="future"] .dock-slot > span,
+  :root.style-switching #root { animation: none; }
+}
+
+/* 스택 카드 테두리 */
+:root[data-style="future"] .stack-card { border-color: rgba(143, 227, 255, 0.28); }

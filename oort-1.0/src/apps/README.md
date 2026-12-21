@@ -9,6 +9,9 @@
 | `code` | 코드 | 코드 메모 |
 | `gallery` | 갤러리 | 캡쳐한 그림 모아 보기 |
 | `archive` | 아카이브 | 글 생각, PDF·그림·삼성노트 파일을 모아 폴더·태그·즐겨찾기로 분류하고 찾기 |
+| `weather` | 날씨 | 도시별 지금 날씨, 시간별·10일 예보, 미세먼지·자외선·바람 (인터넷이 없으면 예시 날씨) |
+| `vault` | 비밀번호 | 사이트별 아이디·비밀번호를 마스터 비밀번호로 잠가 보관 (이 PC 에만 암호화 저장, 복구 코드로 되찾기) |
+| `ai` | AI | AI 요금제 비교, API 가격, 활용법, 바뀐 것들. 값은 `ai/data.js` 한 파일에서 고치고 확인 날짜·출처가 화면에 보여요 |
 | `capture` | 캡쳐 | 누르면 바로 화면 캡쳐 시작 |
 | `settings` | 설정 | 다크 모드 등 |
 
@@ -48,12 +51,17 @@ export default [memo, checklist, code, gallery, capture, settings, timer];
 
 - `store.js` : 메모 읽고 쓰기 (`useMemos`, `addMemo`, `updateMemo`, `deleteMemo`)
 - `theme.js` : 라이트/다크 모드
-- `Icon.jsx` : 아이콘
+- `Icon.jsx` : 작은 선 아이콘 (버튼, 목록에 쓰는 것)
+- `AppIcon.jsx`, `appArt.jsx` : 독과 앱스 화면의 큰 앱 아이콘. `appArt.jsx` 에 앱 id 이름으로 그림을 넣으면 그 그림이 나오고, 없으면 `color` 두 색 + `icon` 으로 자동으로 만들어져요
 - `ListLayout.jsx` : 왼쪽 목록 + 오른쪽 편집 화면 틀
 - `commands.js` : 공통 명령. 앱이 할 수 있는 일을 이름 붙여 등록해 두면 버튼, 음성, AI 가 똑같이 불러요. 예는 `archive/commands.js`
 
 색을 쓸 때는 `"#fff"` 같은 고정 색 대신 `"var(--text)"`, `"var(--win)"` 처럼 쓰면
 다크 모드에서 자동으로 바뀌어요. 색 이름 목록은 `src/theme.css` 에 있어요.
+글꼴은 `var(--font)`, 버튼 모양은 `className="ui-btn"` (파란 버튼은 `"ui-btn ui-btn-primary"`), 아이콘만 있는 버튼은 `"ui-icon-btn"` 을 쓰면 다른 앱과 같은 모양이 돼요.
+
+화면 전체 확대·축소(Ctrl + 휠)는 `src/shell/zoom.js` 가 맡아요. 앱 안에서 Ctrl + 휠을 따로 쓰고 싶으면(예: 지도 확대)
+그 영역 태그에 `data-own-zoom` 속성을 붙이면 돼요.
 
 ## 앱 바깥 (건드릴 일이 적은 곳)
 

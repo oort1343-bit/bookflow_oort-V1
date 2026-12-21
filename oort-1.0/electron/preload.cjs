@@ -1,12 +1,23 @@
-const { contextBridge, ipcRenderer } = require("electron");
+const { contextBridge, ipcRenderer, webFrame } = require("electron");
 
 contextBridge.exposeInMainWorld("electronAPI", {
+  // 🔍 화면 확대·축소 (src/shell/zoom.js 에서 불러요. 1 = 100%)
+  setZoom: (factor) => webFrame.setZoomFactor(factor),
+  getZoom: () => webFrame.getZoomFactor(),
+
   // 창 버튼 (닫기 "close", 최소화 "minimize", 최대화 "maximize")
   winControl: (action) => ipcRenderer.send("win-control", action),
   onMaximized: (callback) => {
     const handler = (_event, maxed) => callback(maxed);
     ipcRenderer.on("win-maximized", handler);
     return () => ipcRenderer.removeListener("win-maximized", handler);
+  },
+  // 🖥 전체 화면 (작업 표시줄까지 가리기). 켜고 끄기, 바뀌면 알려 주기 (src/shell/fullscreen.js)
+  setFullScreen: (on) => ipcRenderer.send("set-fullscreen", !!on),
+  onFullScreen: (callback) => {
+    const handler = (_event, on) => callback(on);
+    ipcRenderer.on("win-fullscreen", handler);
+    return () => ipcRenderer.removeListener("win-fullscreen", handler);
   },
 
   // 포스트잇
@@ -20,6 +31,7 @@ contextBridge.exposeInMainWorld("electronAPI", {
   captureDone: (data) => ipcRenderer.send("capture-done", data),
   captureCancel: () => ipcRenderer.send("capture-cancel"),
   readCapture: (file) => ipcRenderer.invoke("read-capture", file),
+  importImage: (pngDataUrl) => ipcRenderer.invoke("gallery-import", pngDataUrl), // 🖼 갤러리에 그림 추가
   deleteCapture: (file) => ipcRenderer.send("delete-capture", file),
 
   // 🗂 아카이브 (파일 저장, 지우기, 원래 프로그램으로 열기)

@@ -28,7 +28,7 @@ function MemoApp() {
 }
 
 const s = {
-  textarea: { flex: 1, border: "none", outline: "none", resize: "none", background: "transparent", fontSize: 17, lineHeight: 1.7, color: "var(--text)" },
+  textarea: { flex: 1, border: "none", outline: "none", resize: "none", background: "transparent", fontSize: 16, lineHeight: 1.7, letterSpacing: "-0.005em", color: "var(--text)", padding: 0 },
 };
 
 // 앱 정보 (아래 툴바와 앱스 화면에 이렇게 보여요)
@@ -38,6 +38,6 @@ export default {
   icon: "note",
   color: ["#ffd60a", "#ff9f0a"],
   tile: "light",
-  dock: true,
+  dock: false, // 처음엔 툴바에 없고 앱스 화면에만 있어요 (앱스에서 길게 누르면 툴바에 넣을 수 있어요)
   Component: MemoApp,
 };

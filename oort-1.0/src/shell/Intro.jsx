@@ -1,5 +1,10 @@
 import SpaceArt from "./SpaceArt.jsx";
 
+// 켤 때 인트로를 보여 줄지 (설정 앱의 스위치). 기본은 보여 주기.
+const INTRO_KEY = "oort.showIntro";
+export const getShowIntro = () => localStorage.getItem(INTRO_KEY) !== "off";
+export const setShowIntro = (on) => localStorage.setItem(INTRO_KEY, on ? "on" : "off");
+
 // ✨ 인트로 화면: 검은 우주 위에 "Oort." 글자, 조금 뒤에 "시작하기" 버튼
 // 설정 앱의 "시작 화면으로" 버튼을 누르면 이 화면이 다시 나와요.
 // 나중에 다른 버전의 시작 화면을 만들면 이 폴더(src/shell)에 파일을 추가하면 돼요.

@@ -215,7 +215,7 @@ export default function Sticky({ id }) {
 }
 
 const s = {
-  wrap: { position: "fixed", inset: 0, display: "flex", flexDirection: "column", overflow: "hidden", border: "1px solid rgba(0,0,0,0.12)", fontFamily: "'Malgun Gothic', sans-serif", textAlign: "left" },
+  wrap: { position: "fixed", inset: 0, display: "flex", flexDirection: "column", overflow: "hidden", border: "1px solid rgba(0,0,0,0.12)", fontFamily: "var(--font)", textAlign: "left" },
   bar: { display: "flex", alignItems: "center", justifyContent: "space-between", padding: "6px 8px 6px 14px", WebkitAppRegion: "drag", cursor: "move" },
   title: { fontSize: 13, fontWeight: 700, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" },
   btnGroup: { display: "flex", gap: 2, WebkitAppRegion: "no-drag" },

@@ -32,7 +32,7 @@ function Editor({ memo, onChange }) {
     <div style={s.wrap}>
       <div style={s.toolbar}>
         <span>{lineCount}줄 · {memo.text.length}자</span>
-        <button style={s.copyBtn} onClick={copyAll}>{copied ? "복사됨! ✓" : "전체 복사"}</button>
+        <button className="ui-btn" onClick={copyAll}>{copied ? "복사했어요" : "전체 복사"}</button>
       </div>
       <div style={s.box}>
         {/* 줄 번호 */}
@@ -71,15 +71,15 @@ function CodeApp() {
   );
 }
 
-const mono = "Consolas, 'Courier New', monospace";
+const mono = "var(--font-mono)";
 
 const s = {
   wrap: { flex: 1, display: "flex", flexDirection: "column", minHeight: 0 },
   toolbar: { display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: 13, color: "var(--sub)", marginBottom: 8 },
   copyBtn: { padding: "6px 12px", border: "1px solid var(--line)", borderRadius: 10, background: "var(--input)", color: "var(--text)" },
-  box: { flex: 1, display: "flex", background: "#1e1e1e", borderRadius: 14, overflow: "hidden", minHeight: 0 },
-  gutter: { padding: "16px 10px 16px 14px", minWidth: 32, background: "#252526", color: "#8b949e", textAlign: "right", fontFamily: mono, fontSize: 14, lineHeight: "22px", overflow: "hidden", userSelect: "none" },
-  area: { flex: 1, padding: 16, border: "none", outline: "none", resize: "none", background: "transparent", color: "#d4d4d4", fontFamily: mono, fontSize: 14, lineHeight: "22px", whiteSpace: "pre", overflow: "auto", tabSize: 2 },
+  box: { flex: 1, display: "flex", background: "#1c1d21", borderRadius: 10, overflow: "hidden", minHeight: 0, boxShadow: "inset 0 0 0 0.5px rgba(255,255,255,0.06), 0 0 0 0.5px var(--line)" },
+  gutter: { padding: "16px 10px 16px 14px", minWidth: 32, background: "#1c1d21", color: "#5c6370", borderRight: "0.5px solid rgba(255,255,255,0.06)", textAlign: "right", fontFamily: mono, fontSize: 13, lineHeight: "21px", overflow: "hidden", userSelect: "none" },
+  area: { flex: 1, padding: 16, border: "none", outline: "none", resize: "none", background: "transparent", color: "#e3e5e8", caretColor: "#7cf0e0", fontFamily: mono, fontSize: 13, lineHeight: "21px", whiteSpace: "pre", overflow: "auto", tabSize: 2 },
 };
 
 export default {
