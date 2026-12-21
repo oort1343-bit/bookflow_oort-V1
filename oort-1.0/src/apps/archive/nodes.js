@@ -51,7 +51,7 @@ export const getNode = (id) => nodes.find((n) => n.id === id);
 const newId = (p = "n") => `${p}${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 export const newBlock = (type = "text", text = "") => ({ id: newId("b"), type, text, checked: false });
 
-export function addNode({ title = "", parent = null, emoji = "", blocks, needs = [] } = {}) {
+export function addNode({ title = "", parent = null, emoji = "", blocks, needs = [], ...extra } = {}) {
   const siblings = nodes.filter((n) => n.parent === parent);
   const now = Date.now();
   const node = {
@@ -65,6 +65,7 @@ export function addNode({ title = "", parent = null, emoji = "", blocks, needs =
     pos: null,
     createdAt: now,
     updatedAt: now,
+    ...extra,
   };
   save([...nodes, node]);
   return node;
@@ -72,6 +73,10 @@ export function addNode({ title = "", parent = null, emoji = "", blocks, needs =
 
 export function updateNode(id, changes) {
   save(nodes.map((n) => (n.id === id ? { ...n, ...changes, updatedAt: Date.now() } : n)));
+}
+// 여러 페이지를 한 번에 (지도 "줄 정리하기"처럼) — changes = { id: { ...바꿀 것 } }
+export function updateNodes(changes) {
+  save(nodes.map((n) => (changes[n.id] ? { ...n, ...changes[n.id] } : n)));
 }
 
 // 지우면 하위 페이지는 한 칸 위(지운 페이지의 부모)로 올라가요. 선행 연결도 정리해요.
