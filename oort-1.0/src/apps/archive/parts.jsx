@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import Icon from "../../shared/Icon.jsx";
+import Icon from "./ArIcon.jsx";
 import { fileUrl, loadUrl } from "./storage.js";
 
 // 아카이브 화면 여러 곳에서 같이 쓰는 작은 조각들

@@ -421,3 +421,247 @@
   box-shadow: inset 0 0 0 0.5px rgba(0, 0, 0, 0.06);
 }
 .ar-inspector { background: color-mix(in srgb, var(--side) 40%, var(--win)); }
+
+/* ═════════ 🌳 지식 트리 (사이드바) ═════════ */
+.ar-tree { display: flex; flex-direction: column; }
+.ar-trow {
+  position: relative; display: flex; align-items: center; gap: 4px; height: 28px; padding-right: 6px;
+  border-radius: 8px; cursor: default; color: var(--text); font-size: 13px; user-select: none;
+  transition: background 0.12s;
+}
+.ar-trow:hover { background: var(--ar-sel); }
+.ar-trow.on { background: var(--ar-accent-soft); font-weight: 600; }
+.ar-trow.over { background: var(--ar-accent); color: #fff; }
+.ar-twist {
+  width: 16px; height: 16px; flex: none; display: flex; align-items: center; justify-content: center;
+  padding: 0; border: none; background: none; color: var(--sub); border-radius: 4px;
+  transition: transform 0.18s cubic-bezier(.2,.8,.2,1);
+}
+.ar-twist.open { transform: rotate(90deg); }
+.ar-twist.none { visibility: hidden; }
+.ar-twist:hover { background: var(--ar-sel); color: var(--text); }
+.ar-temoji { width: 18px; flex: none; display: flex; justify-content: center; font-size: 13px; color: var(--sub); }
+.ar-tadd {
+  width: 20px; height: 20px; flex: none; display: none; align-items: center; justify-content: center;
+  padding: 0; border: none; border-radius: 5px; background: none; color: var(--sub);
+}
+.ar-trow:hover .ar-tadd { display: flex; }
+.ar-tadd:hover { background: var(--ar-sel); color: var(--text); }
+.ar-trow.over .ar-twist, .ar-trow.over .ar-temoji, .ar-trow.over .ar-tadd { color: #fff; }
+.ar-tree-root {
+  margin: 4px 4px 0; padding: 4px; border: 1px dashed transparent; border-radius: 7px;
+  font-size: 11px; color: transparent; text-align: center; transition: all 0.15s;
+}
+.ar-side:has(.ar-trow[draggable]:active) .ar-tree-root, .ar-tree-root.over { border-color: var(--line); color: var(--sub); }
+.ar-tree-root.over { border-color: var(--ar-accent); color: var(--ar-accent); }
+.ar-linkbtn { padding: 0; border: none; background: none; color: var(--ar-accent); font-size: 12px; font-weight: 600; }
+
+/* ═════════ 📄 페이지 (Notion 처럼) ═════════ */
+.ar-crumbs { flex: 1; min-width: 0; display: flex; align-items: center; gap: 2px; overflow: hidden; color: var(--sub); }
+.ar-crumb-wrap { display: flex; align-items: center; gap: 2px; flex: none; max-width: 180px; }
+.ar-crumb {
+  display: inline-flex; align-items: center; gap: 5px; max-width: 160px; height: 26px; padding: 0 8px;
+  border: none; border-radius: 7px; background: none; color: var(--sub); font-size: 13px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+button.ar-crumb:hover { background: var(--ar-sel); color: var(--text); }
+.ar-crumb-now { color: var(--text); font-weight: 600; min-width: 0; flex: 0 1 auto; display: block; line-height: 26px; }
+.ar-page-scroll { padding: 0 24px 80px; transition: background 0.15s; }
+.ar-page-drop { background: var(--ar-accent-soft); }
+.ar-page { max-width: 720px; margin: 0 auto; padding-top: 44px; animation: ar-fade 0.25s ease-out; }
+.ar-emoji {
+  height: 56px; min-width: 56px; padding: 0 6px; border: none; border-radius: 12px; background: none;
+  font-size: 44px; line-height: 1; transition: background 0.15s;
+}
+.ar-emoji:hover { background: var(--ar-sel); }
+.ar-emoji-empty { height: 26px; display: inline-flex; align-items: center; gap: 5px; font-size: 12.5px; color: var(--sub); opacity: 0; }
+.ar-page:hover .ar-emoji-empty, .ar-emoji-empty:focus-visible { opacity: 1; }
+.ar-emoji-pop {
+  position: absolute; z-index: 20; top: calc(100% + 4px); left: 0; width: 248px; padding: 8px;
+  display: grid; grid-template-columns: repeat(6, 1fr); gap: 2px;
+  border-radius: 12px; background: color-mix(in srgb, var(--win) 90%, transparent); backdrop-filter: blur(20px);
+  border: 0.5px solid var(--line); box-shadow: 0 16px 40px rgba(0,0,0,0.22); animation: ar-fade 0.12s ease-out;
+}
+.ar-emoji-pop button { height: 36px; border: none; border-radius: 8px; background: none; font-size: 22px; }
+.ar-emoji-pop button:hover { background: var(--ar-sel); }
+.ar-emoji-pop .ar-emoji-none { grid-column: span 6; height: 28px; font-size: 12px; color: var(--sub); }
+.ar-page-title {
+  width: 100%; margin: 6px 0 10px; padding: 0; border: none; outline: none; resize: none; overflow: hidden;
+  background: transparent; color: var(--text); font-family: inherit; font-size: 34px; font-weight: 750;
+  letter-spacing: -0.035em; line-height: 1.2; field-sizing: content;
+}
+.ar .ar-page-title:focus-visible { outline: none; }
+.ar-links { display: flex; flex-direction: column; gap: 8px; padding: 12px 0 16px; margin-bottom: 14px; border-bottom: 1px solid var(--line); }
+.ar-links-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.ar-links-label { display: inline-flex; align-items: center; gap: 5px; width: 118px; flex: none; font-size: 12.5px; color: var(--sub); }
+.ar-pill { display: inline-flex; align-items: center; height: 26px; border-radius: 999px; background: var(--ar-accent-soft); font-size: 12.5px; }
+.ar-pill button { height: 100%; padding: 0 10px; border: none; background: none; color: var(--text); font-weight: 500; border-radius: 999px; }
+.ar-pill > button:first-child:hover { color: var(--ar-accent); }
+.ar-pill .ar-pill-x { width: 22px; padding: 0; margin-left: -6px; display: flex; align-items: center; justify-content: center; color: var(--sub); }
+.ar-pill .ar-pill-x:hover { color: var(--danger); }
+.ar-pill-soft { background: var(--hover); }
+button.ar-pill-add { gap: 4px; padding: 0 10px; border: 1px dashed var(--line); background: none; color: var(--sub); }
+button.ar-pill-add:hover { border-color: var(--ar-accent); color: var(--ar-accent); }
+.ar-chain-hint {
+  align-self: flex-start; display: inline-flex; align-items: center; gap: 4px; margin-top: 2px; padding: 6px 12px;
+  border: none; border-radius: 10px; background: linear-gradient(135deg, rgba(90,200,250,0.16), rgba(175,82,222,0.16));
+  color: var(--text); font-size: 12.5px; font-weight: 500;
+}
+.ar-chain-hint:hover { filter: brightness(1.05); }
+
+/* 글 블록 */
+.ar-blocks { display: flex; flex-direction: column; gap: 1px; margin-bottom: 30px; }
+.ar-block { position: relative; display: flex; align-items: flex-start; gap: 8px; border-radius: 6px; }
+.ar-block textarea {
+  flex: 1; min-width: 0; padding: 3px 4px; border: none; outline: none; resize: none; overflow: hidden;
+  background: transparent; color: var(--text); font-family: inherit; font-size: 15.5px; line-height: 1.65;
+}
+.ar .ar-block textarea:focus-visible { outline: none; }
+.ar-block textarea::placeholder { color: transparent; }
+.ar-block textarea:focus::placeholder { color: var(--sub); opacity: 0.6; }
+.ar-block-h1 textarea { font-size: 24px; font-weight: 700; letter-spacing: -0.025em; margin-top: 14px; line-height: 1.35; }
+.ar-block-h2 textarea { font-size: 19px; font-weight: 650; letter-spacing: -0.02em; margin-top: 8px; line-height: 1.4; }
+.ar-block-quote { border-left: 3px solid var(--text); border-radius: 0; padding-left: 10px; margin: 4px 0; }
+.ar-block-quote textarea { color: var(--sub); }
+.ar-bullet { width: 18px; flex: none; text-align: center; font-size: 18px; line-height: 30px; color: var(--text); }
+.ar-check {
+  width: 17px; height: 17px; flex: none; margin: 6px 1px 0; padding: 0; display: flex; align-items: center; justify-content: center;
+  border: 1.6px solid var(--sub); border-radius: 5px; background: none; color: #fff; transition: all 0.15s;
+}
+.ar-check[aria-pressed="true"] { background: var(--ar-accent); border-color: var(--ar-accent); }
+.ar-done textarea { color: var(--sub); text-decoration: line-through; }
+.ar-block-add {
+  align-self: flex-start; display: inline-flex; align-items: center; gap: 5px; margin-top: 4px; padding: 4px 8px;
+  border: none; border-radius: 7px; background: none; color: var(--sub); font-size: 12.5px; opacity: 0.6;
+}
+.ar-block-add:hover { opacity: 1; background: var(--ar-sel); }
+
+/* 하위 페이지, 붙인 자료 */
+.ar-sub { margin-bottom: 28px; }
+.ar-sub-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; font-size: 12px; font-weight: 600; color: var(--sub); letter-spacing: 0.02em; }
+.ar-sub-head .ar-btn { height: 26px; font-size: 12px; }
+.ar-sub-hint { margin: 0; padding: 14px; border: 1px dashed var(--line); border-radius: 12px; color: var(--sub); font-size: 12.5px; text-align: center; }
+.ar-subrow {
+  width: 100%; display: flex; align-items: center; gap: 10px; height: 40px; padding: 0 10px;
+  border: none; border-radius: 10px; background: none; color: var(--text); text-align: left; font-size: 14px;
+  transition: background 0.12s;
+}
+.ar-subrow:hover { background: var(--ar-sel); }
+.ar-subrow-emoji { width: 22px; display: flex; justify-content: center; font-size: 17px; color: var(--sub); }
+.ar-subrow-title { flex: 1; min-width: 0; font-weight: 550; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ar-subrow-meta { font-size: 12px; color: var(--sub); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 45%; }
+.ar-subrow > svg { color: var(--sub); }
+.ar-pages-found { border: 1px solid var(--line); border-radius: 12px; padding: 4px; }
+.ar-attached { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 16px 14px; }
+
+/* 페이지 고르기 */
+.ar-picker {
+  position: absolute; z-index: 30; top: calc(100% + 6px); left: 0; width: 280px; padding: 6px;
+  border-radius: 12px; background: color-mix(in srgb, var(--win) 92%, transparent); backdrop-filter: blur(20px);
+  border: 0.5px solid var(--line); box-shadow: 0 18px 44px rgba(0,0,0,0.24); animation: ar-fade 0.12s ease-out;
+}
+.ar-picker input {
+  width: 100%; box-sizing: border-box; height: 32px; margin-bottom: 4px; padding: 0 10px;
+  border: 1px solid var(--line); border-radius: 8px; outline: none; background: var(--input); color: var(--text); font-size: 13px;
+}
+.ar-picker input:focus { border-color: var(--ar-accent); }
+.ar-picker button {
+  width: 100%; display: flex; flex-direction: column; align-items: flex-start; gap: 1px; padding: 6px 10px;
+  border: none; border-radius: 7px; background: none; color: var(--text); font-size: 13px; text-align: left;
+}
+.ar-picker button small { font-size: 11px; color: var(--sub); }
+.ar-picker button:hover { background: var(--ar-accent); color: #fff; }
+.ar-picker button:hover small { color: rgba(255,255,255,0.8); }
+.ar-picker .ar-picker-new { flex-direction: row; align-items: center; gap: 6px; color: var(--ar-accent); font-weight: 600; }
+
+/* ═════════ 🗺 연결 지도 ═════════ */
+.ar-map {
+  position: relative; flex: 1; min-height: 0; overflow: hidden; cursor: grab; touch-action: none;
+  background: var(--stage);
+}
+.ar-map:active { cursor: grabbing; }
+.ar-map-linking, .ar-map-linking .ar-node { cursor: crosshair; }
+.ar-map-grid {
+  position: absolute; inset: 0; pointer-events: none; opacity: 0.55;
+  background-image: radial-gradient(circle, var(--line) 1.2px, transparent 1.3px);
+}
+.ar-map-world { position: absolute; left: 0; top: 0; transform-origin: 0 0; will-change: transform; }
+.ar-map-edges { position: absolute; left: 0; top: 0; }
+.ar-edge-tree { fill: none; stroke: var(--sub); stroke-width: 1.4; stroke-dasharray: 3 5; opacity: 0.45; transition: opacity 0.2s; }
+.ar-edge-need path { fill: none; stroke: color-mix(in srgb, var(--ar-accent) 55%, var(--sub)); stroke-width: 2; opacity: 0.7; transition: opacity 0.2s, stroke 0.2s; }
+.ar-arrow-head { fill: color-mix(in srgb, var(--ar-accent) 55%, var(--sub)); }
+.ar-arrow-head-lit { fill: #ff9f0a; }
+.ar-edge-need.on path { stroke: #ff9f0a; stroke-width: 3; opacity: 1; filter: drop-shadow(0 0 4px rgba(255, 159, 10, 0.55)); }
+.ar-edge-tree.dim, .ar-edge-need.dim path { opacity: 0.12; }
+.ar-edge-x {
+  width: 18px; height: 18px; padding: 0; display: flex; align-items: center; justify-content: center;
+  border: none; border-radius: 50%; background: var(--danger); color: #fff; cursor: pointer;
+}
+.ar-node {
+  position: absolute; left: 0; top: 0; box-sizing: border-box; display: flex; align-items: center; gap: 10px;
+  padding: 0 12px; border-radius: 14px; cursor: pointer; user-select: none;
+  background: var(--win); border: 1px solid var(--line);
+  box-shadow: 0 1px 2px rgba(0,0,0,0.06), 0 6px 18px -8px rgba(0,0,0,0.25);
+  transition: opacity 0.2s, box-shadow 0.2s, border-color 0.2s;
+}
+.ar-node:hover { box-shadow: 0 2px 4px rgba(0,0,0,0.08), 0 14px 30px -10px rgba(0,0,0,0.35); border-color: color-mix(in srgb, var(--ar-accent) 40%, var(--line)); }
+.ar-node.dim { opacity: 0.28; }
+.ar-node.sel { border: 2px solid #ff9f0a; box-shadow: 0 0 0 5px rgba(255,159,10,0.18), 0 14px 30px -10px rgba(0,0,0,0.35); }
+.ar-node.onpath { border-color: rgba(255,159,10,0.7); }
+.ar-node.goal { background: linear-gradient(135deg, color-mix(in srgb, var(--win) 80%, #af52de), color-mix(in srgb, var(--win) 80%, #0a84ff)); }
+.ar-node.linkfrom { border: 2px dashed var(--ar-accent); }
+.ar-node-emoji {
+  width: 34px; height: 34px; flex: none; display: flex; align-items: center; justify-content: center;
+  border-radius: 10px; background: var(--hover); font-size: 19px;
+}
+.ar-node-text { min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.ar-node-text strong { font-size: 13px; font-weight: 650; letter-spacing: -0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ar-node-text small { font-size: 11px; color: var(--sub); white-space: nowrap; }
+.ar-map-tools {
+  position: absolute; right: 16px; bottom: 16px; display: flex; align-items: center; gap: 2px; padding: 4px;
+  border-radius: 999px; background: color-mix(in srgb, var(--win) 82%, transparent); backdrop-filter: saturate(180%) blur(20px);
+  border: 0.5px solid var(--line); box-shadow: 0 8px 24px rgba(0,0,0,0.16); cursor: default;
+}
+.ar-map-tools button {
+  min-width: 28px; height: 28px; padding: 0 8px; display: flex; align-items: center; justify-content: center;
+  border: none; border-radius: 999px; background: none; color: var(--text); font-size: 12px;
+}
+.ar-map-tools button:hover { background: var(--ar-sel); }
+.ar-map-tools span { min-width: 42px; text-align: center; font-size: 12px; color: var(--sub); font-variant-numeric: tabular-nums; }
+.ar-map-tools i { width: 1px; height: 16px; margin: 0 4px; background: var(--line); }
+.ar-map-scope { width: auto; max-width: 220px; height: 28px; border-radius: 999px; }
+.ar-route {
+  position: absolute; left: 16px; top: 16px; bottom: 16px; width: 250px; display: flex; flex-direction: column;
+  border-radius: 16px; background: color-mix(in srgb, var(--win) 86%, transparent); backdrop-filter: saturate(180%) blur(24px);
+  border: 0.5px solid var(--line); box-shadow: 0 16px 44px rgba(0,0,0,0.2); cursor: default; overflow: hidden;
+  animation: ar-slide 0.25s cubic-bezier(.2,.9,.3,1);
+}
+.ar-route-small { bottom: auto; }
+.ar-route-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 14px 14px 10px; border-bottom: 1px solid var(--line); }
+.ar-route-head span { min-width: 0; display: flex; flex-direction: column; }
+.ar-route-head small { font-size: 11px; color: #ff9f0a; font-weight: 700; }
+.ar-route-head strong { font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ar-route-head .ar-btn { height: 26px; font-size: 12px; flex: none; }
+.ar-route ol { flex: 1; overflow-y: auto; margin: 0; padding: 8px; list-style: none; }
+.ar-route li { position: relative; }
+.ar-route li + li::before { content: ""; position: absolute; left: 21px; top: -6px; height: 8px; border-left: 2px solid rgba(255,159,10,0.5); }
+.ar-route li button {
+  width: 100%; display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 8px;
+  border: none; border-radius: 8px; background: none; color: var(--text); font-size: 13px; text-align: left;
+}
+.ar-route li button:hover { background: var(--ar-sel); }
+.ar-route li.goal button { font-weight: 700; background: rgba(255,159,10,0.14); }
+.ar-route-no {
+  width: 20px; height: 20px; flex: none; display: flex; align-items: center; justify-content: center;
+  border-radius: 50%; background: rgba(255,159,10,0.18); color: #c76a00; font-size: 10.5px; font-weight: 700;
+}
+:root[data-theme="dark"] .ar-route-no { color: #ffb340; }
+@keyframes ar-slide { from { opacity: 0; transform: translateX(-12px); } to { opacity: 1; transform: none; } }
+.ar-main, .ar-map { overflow: clip; }
+
+/* OS 공통 테마(src/theme.css)의 글꼴·강조색을 따라가기 */
+.ar, :root[data-theme="dark"] .ar {
+  --ar-accent: var(--accent-btn, #0a84ff);
+  --ar-accent-soft: var(--accent-soft, rgba(10, 132, 255, 0.14));
+  --ar-font: var(--font, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
+}

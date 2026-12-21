@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import Icon from "../../shared/Icon.jsx";
+import Icon from "./ArIcon.jsx";
 import { updateItem, deleteItem, addTag, removeTag, toggleStar, relatedItems } from "./store.js";
 import { readFile, canOpenOutside, openOutside } from "./storage.js";
 import { openPdf, closePdf, renderPage } from "./thumbs.js";

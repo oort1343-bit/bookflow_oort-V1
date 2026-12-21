@@ -1,4 +1,5 @@
 import { registerCommand, runCommand } from "../../shared/commands.js";
+import { getNodes, addNode, addNeed, searchNodes, ancestors, allNeeds, nodeText, newBlock } from "./nodes.js";
 import { getArchive, searchItems, updateItem, addTag, removeTag, addFolder, deleteItem, toggleStar, relatedItems, addNote } from "./store.js";
 
 // 🧭 아카이브 명령 목록
@@ -137,4 +138,84 @@ registerCommand({
     await deleteItem(id);
     return { deleted: id };
   },
+});
+
+// ── 🌳 지식 트리 / 연결 지도 ──
+const nodeBrief = (n) => ({
+  id: n.id, title: n.title, emoji: n.emoji,
+  path: ancestors(n.id).reverse().map((a) => a.title),
+  needs: n.needs.map((k) => getNodes().find((x) => x.id === k)?.title).filter(Boolean),
+  text: nodeText(n).slice(0, 400),
+});
+const findNode = (idOrTitle) => {
+  const n = getNodes().find((x) => x.id === idOrTitle) || getNodes().find((x) => x.title === idOrTitle);
+  if (!n) throw new Error(`없는 페이지예요: ${idOrTitle}`);
+  return n;
+};
+
+registerCommand({
+  id: "archive.page.find",
+  title: "페이지 찾기",
+  description: "지식 트리의 페이지를 제목과 글에서 찾아요. query 가 비면 맨 위 페이지들을 돌려줘요.",
+  params: { query: "찾을 글자 (선택)" },
+  run: ({ query = "" } = {}) => (query ? searchNodes(query) : getNodes().filter((n) => !n.parent)).slice(0, 30).map(nodeBrief),
+});
+
+registerCommand({
+  id: "archive.page.create",
+  title: "페이지 만들기",
+  description: "지식 트리에 페이지를 만들어요. parent 는 상위 페이지 id 나 제목, needs 는 먼저 필요한 페이지 id 나 제목 목록, body 는 글 줄 목록이에요.",
+  params: { title: "제목", parent: "상위 페이지 (선택)", needs: "먼저 필요한 것 (선택)", body: "글 줄 목록 (선택)", emoji: "이모지 (선택)" },
+  run: ({ title, parent, needs = [], body = [], emoji = "" }) => {
+    const n = addNode({ title, emoji, parent: parent ? findNode(parent).id : null, blocks: body.length ? body.map((t) => newBlock("text", t)) : undefined });
+    needs.forEach((k) => addNeed(n.id, findNode(k).id));
+    return nodeBrief(getNodes().find((x) => x.id === n.id));
+  },
+});
+
+registerCommand({
+  id: "archive.page.link",
+  title: "선행 연결하기",
+  description: "page 를 하려면 need 가 먼저 필요하다고 이어요. 연결 지도에서 화살표가 생겨요.",
+  params: { page: "페이지 id 나 제목", need: "먼저 필요한 페이지 id 나 제목" },
+  run: ({ page, need }) => ({ linked: addNeed(findNode(page).id, findNode(need).id) }),
+});
+
+registerCommand({
+  id: "archive.page.route",
+  title: "이걸 하려면 순서",
+  description: "목표 페이지까지 거쳐야 하는 모든 단계를 해야 하는 순서대로 돌려줘요.",
+  params: { page: "목표 페이지 id 나 제목" },
+  run: ({ page }) => {
+    const goal = findNode(page);
+    const need = new Set([...allNeeds(goal.id), goal.id]);
+    const out = [];
+    const seen = new Set();
+    const visit = (id) => {
+      if (seen.has(id) || !need.has(id)) return;
+      seen.add(id);
+      const n = getNodes().find((x) => x.id === id);
+      (n?.needs || []).forEach(visit);
+      if (n) out.push(n.title);
+    };
+    visit(goal.id);
+    return out;
+  },
+});
+
+registerCommand({
+  id: "archive.map.open",
+  title: "연결 지도 열기",
+  description: "연결 지도를 열어요. root 를 주면 그 주제만, focus 를 주면 그 페이지를 가운데 두고 길을 보여줘요.",
+  params: { root: "맨 위 페이지 id 나 제목 (선택)", focus: "가운데 둘 페이지 (선택)" },
+  run: ({ root, focus } = {}) =>
+    runCommand("app.open", { app: "archive", payload: { map: root ? findNode(root).id : "", focus: focus ? findNode(focus).id : null } }),
+});
+
+registerCommand({
+  id: "archive.page.open",
+  title: "페이지 열기",
+  description: "지식 트리의 페이지를 열어요.",
+  params: { page: "페이지 id 나 제목" },
+  run: ({ page }) => runCommand("app.open", { app: "archive", payload: { page: findNode(page).id } }),
 });

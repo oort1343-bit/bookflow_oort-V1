@@ -1,15 +1,20 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import Icon from "../../shared/Icon.jsx";
+import Icon from "./ArIcon.jsx";
 import {
   useArchive, addFiles, addNote, updateItem, toggleStar, deleteItem, addTag, addFolder, renameFolder, deleteFolder, renameTag, deleteTag,
   allTags, searchItems, matchSnippet,
 } from "./store.js";
 import { Thumb, KINDS, tagColor, shortDate, dateGroup, useFileUrl } from "./parts.jsx";
 import Detail from "./Detail.jsx";
+import Page from "./Page.jsx";
+import MapView from "./MapView.jsx";
+import { useNodes, childrenOf, addNode, moveNode, searchNodes, ancestors } from "./nodes.js";
+import { seedOnce, addExamples } from "./examples.js";
 import "./archive.css";
 
 // 🗂 아카이브 메인 화면
-//   왼쪽: 찾기 + 보관함(종류별) + 폴더 + 태그
+//   왼쪽: 찾기 + 보관함(종류별) + 지식 트리(페이지) + 연결 지도 + 폴더 + 태그
+//   지식 트리의 페이지는 Page.jsx, 연결 지도는 MapView.jsx 에서 그려요.
 //   오른쪽: 썸네일 격자. 누르면 크게 보기(Detail.jsx)
 // 파일을 창에 끌어다 놓으면 들어가요. 카드를 왼쪽 폴더나 태그에 끌어다 놓으면 분류돼요.
 
@@ -35,6 +40,7 @@ function filterBy(items, view) {
   if (type === "kind") return items.filter((m) => m.kind === value);
   if (type === "folder") return items.filter((m) => m.folder === value);
   if (type === "tag") return items.filter((m) => m.tags.includes(value));
+  if (type === "node") return items.filter((m) => m.node === value);
   return items;
 }
 
@@ -43,12 +49,16 @@ function viewTitle(view) {
   if (lib) return lib.label;
   if (view.startsWith("folder:")) return view.slice(7);
   if (view.startsWith("tag:")) return "#" + view.slice(4);
+  if (view.startsWith("map:")) return "연결 지도";
+  if (view.startsWith("node:")) return "페이지";
   return "아카이브";
 }
 
 export default function Archive({ payload }) {
   const { items, folders } = useArchive();
+  const nodes = useNodes();
   const [view, setView] = useState("all");
+  const [mapFocus, setMapFocus] = useState(null); // 지도를 열 때 가운데 둘 페이지
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState(() => localStorage.getItem("archiveSort") || "recent");
   const [layout, setLayout] = useState(() => localStorage.getItem("archiveLayout") || "grid");
@@ -63,8 +73,22 @@ export default function Archive({ payload }) {
   const pick = useRef(null);
   const searchRef = useRef(null);
 
+  // 처음 열 때 예시 페이지(수학, 엔더드래곤 잡기 …) 넣기
+  useEffect(() => {
+    seedOnce();
+  }, []);
+
   // 다른 곳(명령, AI)에서 "이 항목 열어줘" 하고 들어온 경우
   useEffect(() => {
+    if (payload?.page) {
+      setOpenId(null);
+      setView(`node:${payload.page}`);
+    }
+    if (payload?.map !== undefined) {
+      setOpenId(null);
+      setMapFocus(payload.focus || null);
+      setView(`map:${payload.map || ""}`);
+    }
     if (payload?.openId) setOpenId(payload.openId);
     if (payload?.query !== undefined) {
       setQuery(payload.query);
@@ -234,10 +258,37 @@ export default function Archive({ payload }) {
         folders={folders}
         tags={tags}
         dropTarget={dropTarget}
+        nodes={nodes}
+        openMap={(root) => {
+          setMapFocus(null);
+          setView(`map:${root || ""}`);
+          setOpenId(null);
+        }}
       />
 
       <main className="ar-main">
-        {opened ? (
+        {!opened && view.startsWith("node:") ? (
+          <Page
+            id={view.slice(5)}
+            onOpenPage={(id) => setView(id ? `node:${id}` : "all")}
+            onOpenMap={(root, focus) => {
+              setMapFocus(focus);
+              setView(`map:${root || ""}`);
+            }}
+            onOpenItem={setOpenId}
+          />
+        ) : !opened && view.startsWith("map:") ? (
+          <MapView
+            key={view}
+            rootId={view.slice(4) || null}
+            focusId={mapFocus}
+            onOpenPage={(id) => setView(`node:${id}`)}
+            onChangeRoot={(r) => {
+              setMapFocus(null);
+              setView(`map:${r || ""}`);
+            }}
+          />
+        ) : opened ? (
           <Detail
             item={opened}
             backLabel={query ? "검색 결과" : viewTitle(view)}
@@ -322,6 +373,7 @@ export default function Archive({ payload }) {
 
             <div className="ar-scroll" onKeyDown={(e) => moveFocus(e, setPeek)}>
               {view === "all" && !query && <Resurface items={items} onOpen={setOpenId} />}
+              {query && <PageResults nodes={nodes} query={query} onOpen={(id) => { setQuery(""); setView(`node:${id}`); }} />}
               {shown.length === 0 ? (
                 <Empty searching={!!query} hasAny={items.length > 0} onPick={() => pick.current?.click()} onNote={() => newNote()} />
               ) : (
@@ -406,7 +458,7 @@ export default function Archive({ payload }) {
   );
 }
 
-function Sidebar({ view, setView, query, setQuery, searchRef, items, folders, tags, dropTarget }) {
+function Sidebar({ view, setView, query, setQuery, searchRef, items, folders, tags, dropTarget, nodes, openMap }) {
   const [adding, setAdding] = useState(false);
   const [renaming, setRenaming] = useState(null);
 
@@ -462,6 +514,26 @@ function Sidebar({ view, setView, query, setQuery, searchRef, items, folders, ta
       {LIBRARY.map((x) => (
         row({ ...x, target: x.id === "none" ? { folder: null } : null })
       ))}
+
+      <div className="ar-sec">
+        지식 트리
+        <button onClick={() => setView(`node:${addNode({}).id}`)} aria-label="새 페이지" title="새 페이지 (맨 위)">
+          <Icon name="plus" size={14} stroke={2.2} />
+        </button>
+      </div>
+      <div className="ar-row-wrap">
+        <button className="ar-row" aria-current={view.startsWith("map:") && !query} onClick={() => openMap(null)}>
+          <span className="ar-row-icon"><Icon name="map" size={16} /></span>
+          <span className="ar-row-label">연결 지도</span>
+        </button>
+      </div>
+      <Tree nodes={nodes} view={view} setView={(v) => { setView(v); if (query) setQuery(""); }} />
+      {nodes.length === 0 && (
+        <p className="ar-side-hint">
+          ＋ 로 페이지를 만들어 지식을 나무처럼 정리해요.{" "}
+          <button className="ar-linkbtn" onClick={() => addExamples()}>예시 넣기</button>
+        </p>
+      )}
 
       <div className="ar-sec">
         폴더
@@ -537,6 +609,156 @@ function Sidebar({ view, setView, query, setQuery, searchRef, items, folders, ta
         )
       )}
     </aside>
+  );
+}
+
+// 🌳 사이드바의 지식 트리 (접고 펴기, 끌어서 다른 페이지 밑으로 옮기기, 카드를 끌어 놓으면 페이지에 붙이기)
+const OPEN_KEY = "archiveTreeOpen";
+function Tree({ nodes, view, setView }) {
+  const [open, setOpen] = useState(() => {
+    try {
+      return new Set(JSON.parse(localStorage.getItem(OPEN_KEY)) || []);
+    } catch {
+      return new Set();
+    }
+  });
+  const [over, setOver] = useState(null);
+  const current = view.startsWith("node:") ? view.slice(5) : null;
+
+  // 지금 연 페이지의 조상은 펼쳐 두기
+  useEffect(() => {
+    if (!current) return;
+    const up = ancestors(current, nodes).map((a) => a.id);
+    if (up.every((id) => open.has(id))) return;
+    const next = new Set([...open, ...up]);
+    setOpen(next);
+    localStorage.setItem(OPEN_KEY, JSON.stringify([...next]));
+  }, [current]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  function toggle(id) {
+    const next = new Set(open);
+    if (next.has(id)) next.delete(id);
+    else next.add(id);
+    setOpen(next);
+    localStorage.setItem(OPEN_KEY, JSON.stringify([...next]));
+  }
+
+  const rows = [];
+  const walk = (pid, depth) =>
+    childrenOf(pid, nodes).forEach((n) => {
+      const kids = childrenOf(n.id, nodes).length;
+      rows.push({ n, depth, kids });
+      if (kids && open.has(n.id)) walk(n.id, depth + 1);
+    });
+  walk(null, 0);
+
+  return (
+    <div className="ar-tree" role="tree" aria-label="지식 트리">
+      {rows.map(({ n, depth, kids }) => (
+        <div
+          key={n.id}
+          role="treeitem"
+          aria-expanded={kids ? open.has(n.id) : undefined}
+          aria-selected={current === n.id}
+          className={`ar-trow${current === n.id ? " on" : ""}${over === n.id ? " over" : ""}`}
+          style={{ paddingLeft: 4 + depth * 14 }}
+          draggable
+          onDragStart={(e) => {
+            e.dataTransfer.setData("text/x-oort-node", n.id);
+            e.dataTransfer.effectAllowed = "move";
+          }}
+          onDragOver={(e) => {
+            const t = [...e.dataTransfer.types];
+            if (t.includes("text/x-oort-node") || t.includes(DRAG_TYPE)) {
+              e.preventDefault();
+              e.stopPropagation();
+              setOver(n.id);
+            }
+          }}
+          onDragLeave={() => setOver((o) => (o === n.id ? null : o))}
+          onDrop={(e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            setOver(null);
+            const moving = e.dataTransfer.getData("text/x-oort-node");
+            if (moving) {
+              if (moveNode(moving, n.id) && !open.has(n.id)) toggle(n.id);
+              return;
+            }
+            const item = e.dataTransfer.getData(DRAG_TYPE);
+            if (item) updateItem(item, { node: n.id });
+          }}
+          onClick={() => setView(`node:${n.id}`)}
+        >
+          <button
+            className={`ar-twist${kids ? "" : " none"}${open.has(n.id) ? " open" : ""}`}
+            onClick={(e) => {
+              e.stopPropagation();
+              if (kids) toggle(n.id);
+            }}
+            tabIndex={-1}
+            aria-hidden="true"
+          >
+            <Icon name="chevron" size={10} stroke={2.6} />
+          </button>
+          <span className="ar-temoji">{n.emoji || <Icon name="page" size={14} />}</span>
+          <span className="ar-row-label">{n.title || "제목 없음"}</span>
+          <button
+            className="ar-tadd"
+            onClick={(e) => {
+              e.stopPropagation();
+              const child = addNode({ parent: n.id });
+              if (!open.has(n.id)) toggle(n.id);
+              setView(`node:${child.id}`);
+            }}
+            aria-label={`${n.title} 안에 페이지 추가`}
+            title="안에 페이지 추가"
+          >
+            <Icon name="plus" size={12} stroke={2.4} />
+          </button>
+        </div>
+      ))}
+      {rows.length > 0 && (
+        <div
+          className={`ar-tree-root${over === "root" ? " over" : ""}`}
+          onDragOver={(e) => {
+            if ([...e.dataTransfer.types].includes("text/x-oort-node")) {
+              e.preventDefault();
+              setOver("root");
+            }
+          }}
+          onDragLeave={() => setOver(null)}
+          onDrop={(e) => {
+            setOver(null);
+            const moving = e.dataTransfer.getData("text/x-oort-node");
+            if (moving) moveNode(moving, null);
+          }}
+        >
+          여기에 놓으면 맨 위로
+        </div>
+      )}
+    </div>
+  );
+}
+
+// 찾기 결과 중 페이지
+function PageResults({ nodes, query, onOpen }) {
+  const found = searchNodes(query, nodes).slice(0, 12);
+  if (!found.length) return null;
+  return (
+    <section className="ar-group">
+      <h2>페이지 {found.length}</h2>
+      <div className="ar-pages-found">
+        {found.map((n) => (
+          <button key={n.id} className="ar-subrow" onClick={() => onOpen(n.id)}>
+            <span className="ar-subrow-emoji">{n.emoji || <Icon name="page" size={15} />}</span>
+            <span className="ar-subrow-title">{n.title || "제목 없음"}</span>
+            <span className="ar-subrow-meta">{ancestors(n.id, nodes).reverse().map((a) => a.title).join(" › ")}</span>
+            <Icon name="chevron" size={12} stroke={2.2} />
+          </button>
+        ))}
+      </div>
+    </section>
   );
 }
 
