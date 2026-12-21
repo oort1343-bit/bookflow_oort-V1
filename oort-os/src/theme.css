@@ -1,0 +1,63 @@
+/* 🎨 앱 전체 색상표
+   라이트 모드 색은 :root 에, 다크 모드 색은 그 아래에 있어요.
+   색을 바꾸고 싶으면 여기 값만 고치면 앱 전체에 적용돼요. */
+:root {
+  --win: #ffffff;        /* 창 배경 */
+  --side: #f4f5fb;       /* 왼쪽 목록 배경 */
+  --text: #1f2937;       /* 글자 */
+  --sub: #6b7280;        /* 흐린 글자 */
+  --line: rgba(0, 0, 0, 0.09);   /* 구분선 */
+  --hover: rgba(0, 0, 0, 0.05);  /* 검색창 같은 옅은 배경 */
+  --input: #ffffff;      /* 입력칸, 버튼 배경 */
+  --accent: #4f46e5;     /* 강조 글자색 */
+  --accent-btn: #4f46e5; /* 강조 버튼 배경 */
+  --accent-soft: rgba(79, 70, 229, 0.13); /* 선택된 항목 배경 */
+  --danger: #b91c1c;     /* 삭제 버튼 글자 */
+  --dock: rgba(255, 255, 255, 0.72);      /* 아래 툴바 배경 */
+  --dock-line: rgba(0, 0, 0, 0.1);
+  --stage: #eef0fa;      /* 이미지 뒤 배경 */
+  --home-bg: #e8ebff;    /* 홈 화면 바탕 */
+  --blob1: #b9c6ff;      /* 홈 화면 색 덩어리 4개 */
+  --blob2: #ffc9de;
+  --blob3: #c4f0e4;
+  --blob4: #fde2b8;
+  --glass: rgba(255, 255, 255, 0.5);       /* 툴바 유리 느낌 */
+  --glass-line: rgba(255, 255, 255, 0.75);
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  --win: #1c1d24;
+  --side: #17181e;
+  --text: #e5e7eb;
+  --sub: #9ca3af;
+  --line: rgba(255, 255, 255, 0.1);
+  --hover: rgba(255, 255, 255, 0.07);
+  --input: #2a2b35;
+  --accent: #a5b4fc;
+  --accent-btn: #4f46e5;
+  --accent-soft: rgba(129, 140, 248, 0.22);
+  --danger: #fca5a5;
+  --dock: rgba(52, 54, 68, 0.85);
+  --dock-line: rgba(255, 255, 255, 0.12);
+  --stage: #121318;
+  --home-bg: #0d0e1a;
+  --blob1: #312e81;
+  --blob2: #6b1d43;
+  --blob3: #134e4a;
+  --blob4: #5b2e0e;
+  --glass: rgba(30, 31, 42, 0.55);
+  --glass-line: rgba(255, 255, 255, 0.14);
+  color-scheme: dark;
+}
+
+html, body { margin: 0; height: 100%; background: transparent; }
+button { font-family: inherit; cursor: pointer; }
+input, textarea { font-family: inherit; }
+::placeholder { color: var(--sub); }
+.launcher-input::placeholder { color: rgba(255, 255, 255, 0.8); }
+
+/* 얇고 둥근 스크롤바 */
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-thumb { background: var(--line); border-radius: 5px; }
+::-webkit-scrollbar-track { background: transparent; }

@@ -1,0 +1,286 @@
+const {
+  app, BrowserWindow, ipcMain, screen, globalShortcut,
+  desktopCapturer, protocol,
+} = require("electron");
+const path = require("path");
+const fs = require("fs");
+
+const DEV_URL = "http://localhost:5173";
+const APP_TITLE = "Oort";
+
+// 화면 불러오기: 개발 중에는 Vite 서버(localhost:5173), 빌드된 .exe 에서는 함께 들어 있는 파일
+function loadPage(win, query = {}) {
+  if (app.isPackaged) {
+    return win.loadFile(path.join(__dirname, "..", "build-web", "index.html"), { query });
+  }
+  const qs = new URLSearchParams(query).toString();
+  return win.loadURL(qs ? `${DEV_URL}/?${qs}` : DEV_URL);
+}
+const CAPTURE_KEY = "Ctrl+Shift+Q"; // 📷 캡쳐 단축키 (바꾸고 싶으면 여기만 고치면 돼요)
+
+let mainWin = null;   // Oort 메인 창
+let capWin = null;    // 캡쳐할 때 화면 전체를 덮는 창
+let screenShot = null; // 방금 찍은 화면 (그림 데이터)
+let restoreMain = false; // 캡쳐 버튼으로 시작했으면 끝나고 메모장을 다시 보여주기
+const stickies = {};  // 지금 열려 있는 포스트잇 창들
+
+// 캡쳐 이미지가 저장될 폴더 (C:\Users\내이름\AppData\Roaming\memo-app\captures)
+const capDir = () => path.join(app.getPath("userData"), "captures");
+
+// 화면에서 <img src="capture://img/파일이름"> 으로 캡쳐 그림을 볼 수 있게 등록
+protocol.registerSchemesAsPrivileged([
+  { scheme: "capture", privileges: { standard: true, secure: true, supportFetchAPI: true } },
+]);
+
+// Oort 메인 창
+function createMainWindow() {
+  mainWin = new BrowserWindow({
+    width: 1100,
+    height: 750,
+    minWidth: 760,
+    minHeight: 520,
+    title: APP_TITLE,
+    frame: false,       // 윈도우 기본 창 틀 없애기 (윗줄은 src/App.jsx 에서 직접 그려요)
+    transparent: true,  // 둥근 모서리 바깥이 안 보이게
+    webPreferences: { preload: path.join(__dirname, "preload.cjs") },
+  });
+  mainWin.on("page-title-updated", (e) => e.preventDefault()); // 창 제목은 항상 APP_TITLE
+  loadPage(mainWin);
+  mainWin.on("closed", () => {
+    mainWin = null;
+    normalBounds = null;
+  });
+}
+
+// 창 윗줄의 빨강/노랑/초록 버튼
+let normalBounds = null; // 최대화하기 전의 창 위치와 크기 (최대화 상태가 아니면 null)
+ipcMain.on("win-control", (_event, action) => {
+  if (!mainWin || mainWin.isDestroyed()) return;
+  if (action === "close") mainWin.close();
+  if (action === "minimize") mainWin.minimize();
+  if (action === "maximize") {
+    if (normalBounds) {
+      mainWin.setBounds(normalBounds); // 원래 크기로
+      normalBounds = null;
+    } else {
+      normalBounds = mainWin.getBounds();
+      mainWin.setBounds(screen.getDisplayMatching(normalBounds).workArea); // 화면 가득
+    }
+    mainWin.webContents.send("win-maximized", !!normalBounds);
+  }
+});
+
+// 포스트잇 창 (x, y를 주면 그 위치에, w, h를 주면 그 크기로)
+function openSticky(id, opts = {}) {
+  const { x, y, w, h } = opts;
+  const hasPos = x !== undefined && y !== undefined;
+
+  // 이미 열려 있으면 그 자리로 옮기고 앞으로 가져오기
+  if (stickies[id] && !stickies[id].isDestroyed()) {
+    if (hasPos) stickies[id].setPosition(Math.round(x), Math.round(y));
+    stickies[id].focus();
+    return;
+  }
+
+  const win = new BrowserWindow({
+    width: Math.round(w || 280),
+    height: Math.round(h || 300),
+    ...(hasPos ? { x: Math.round(x), y: Math.round(y) } : {}),
+    frame: false,       // 창 테두리 없애기
+    transparent: true,  // 창을 투명하게 (둥근 모서리용)
+    alwaysOnTop: true,  // 항상 다른 창 위에
+    skipTaskbar: true,  // 작업표시줄에 안 보이게
+    webPreferences: { preload: path.join(__dirname, "preload.cjs") },
+  });
+  loadPage(win, { sticky: id });
+  stickies[id] = win;
+  win.on("closed", () => delete stickies[id]);
+}
+
+// 📌 버튼을 눌렀을 때
+ipcMain.on("open-sticky", (_event, id, opts) => openSticky(String(id), opts));
+
+// 목록에서 메모를 끌었다 놓았을 때
+ipcMain.on("drag-out", (event, id) => {
+  const win = BrowserWindow.fromWebContents(event.sender);
+  const mouse = screen.getCursorScreenPoint(); // 지금 마우스 위치
+  const b = win.getBounds();                   // 메모장 창의 위치와 크기
+
+  const inside =
+    mouse.x >= b.x && mouse.x <= b.x + b.width &&
+    mouse.y >= b.y && mouse.y <= b.y + b.height;
+
+  // 창 바깥에 놓았을 때만 포스트잇 만들기
+  if (!inside) openSticky(String(id), { x: mouse.x - 20, y: mouse.y - 15 });
+});
+
+// ───────────── 📷 캡쳐 ─────────────
+
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// 캡쳐 시작: 마우스가 있는 모니터를 찍고, 그 위에 선택 창 띄우기
+let starting = false; // 화면을 찍는 중인지
+async function startCapture(fromButton = false) {
+  if (capWin || starting) return; // 이미 캡쳐 중이면 무시
+  starting = true;
+  try {
+    await beginCapture(fromButton);
+  } finally {
+    starting = false;
+  }
+}
+
+async function beginCapture(fromButton) {
+
+  // 메모장 버튼으로 시작했으면 메모장이 사진에 안 찍히게 잠깐 숨기기
+  restoreMain = fromButton && mainWin && mainWin.isVisible();
+  if (restoreMain) {
+    mainWin.hide();
+    await wait(250);
+  }
+
+  const display = screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
+  const { width, height } = display.size;
+  try {
+    const sources = await desktopCapturer.getSources({
+      types: ["screen"],
+      thumbnailSize: {
+        width: Math.round(width * display.scaleFactor),
+        height: Math.round(height * display.scaleFactor),
+      },
+    });
+    const source = sources.find((s) => s.display_id === String(display.id)) || sources[0];
+    screenShot = source.thumbnail.toDataURL();
+  } catch (err) {
+    console.log("화면을 찍지 못했어요:", err);
+    return finishCapture();
+  }
+
+  capWin = new BrowserWindow({
+    ...display.bounds,
+    show: false,
+    frame: false,
+    resizable: false,
+    movable: false,
+    minimizable: false,
+    maximizable: false,
+    skipTaskbar: true,
+    hasShadow: false,
+    enableLargerThanScreen: true,
+    alwaysOnTop: true,
+    webPreferences: { preload: path.join(__dirname, "preload.cjs") },
+  });
+  capWin.setAlwaysOnTop(true, "screen-saver");
+  loadPage(capWin, { capture: "1" });
+  const thisWin = capWin;
+  capWin.on("closed", () => {
+    if (capWin === thisWin) {
+      capWin = null;
+      screenShot = null;
+    }
+  });
+}
+
+// 캡쳐 창 닫고, 필요하면 메모장 다시 보이기
+function finishCapture(showMain = restoreMain) {
+  if (capWin && !capWin.isDestroyed()) capWin.destroy();
+  capWin = null;
+  screenShot = null;
+  if (showMain && mainWin && !mainWin.isDestroyed()) {
+    if (mainWin.isMinimized()) mainWin.restore();
+    mainWin.show();
+    mainWin.focus();
+  }
+  restoreMain = false;
+}
+
+ipcMain.on("start-capture", () => startCapture(true));
+
+// 캡쳐 창이 찍은 화면을 달라고 할 때
+ipcMain.handle("get-capture-image", () => screenShot);
+
+// 캡쳐 창이 그림을 다 그렸으면 그때 보여주기 (깜빡임 방지)
+ipcMain.on("capture-ready", () => {
+  if (!capWin) return;
+  const d = screen.getDisplayNearestPoint(capWin.getBounds());
+  capWin.setBounds(d.bounds);
+  capWin.show();
+  capWin.focus();
+});
+
+ipcMain.on("capture-cancel", () => finishCapture());
+
+// 영역을 고르고 버튼을 눌렀을 때
+// (클립보드 복사는 캡쳐 화면 쪽에서 이미 끝내고 와요)
+ipcMain.on("capture-done", (_event, { dataUrl, action, rect }) => {
+  if (!capWin) return;
+  let showMain = restoreMain;
+  try {
+    if (action !== "copy") {
+      // 그림을 파일로 저장 ("data:image/png;base64,....." 에서 쉼표 뒤가 진짜 그림 데이터)
+      const file = `cap-${Date.now()}.png`;
+      fs.writeFileSync(path.join(capDir(), file), Buffer.from(dataUrl.split(",")[1], "base64"));
+
+      // 메모장에 "캡쳐 메모 만들어줘" 라고 알려주기
+      const b = capWin.getBounds();
+      if (mainWin && !mainWin.isDestroyed()) {
+        mainWin.webContents.send("capture-saved", {
+          file,
+          action,
+          x: b.x + rect.x,
+          y: b.y + rect.y - 36, // 포스트잇 윗줄(36px)만큼 위로 → 그림이 원래 자리에 딱 붙음
+          w: Math.max(rect.w, 140),
+          h: rect.h + 36,
+        });
+      }
+      if (action === "memo") showMain = true;
+    }
+  } catch (err) {
+    console.log("캡쳐 저장 중 문제가 생겼어요:", err);
+  } finally {
+    finishCapture(showMain); // 무슨 일이 있어도 캡쳐 화면은 꼭 닫기
+  }
+});
+
+// 캡쳐 메모의 그림을 달라고 할 때 (이미지 복사 버튼용)
+ipcMain.handle("read-capture", (_event, file) => {
+  const p = path.join(capDir(), path.basename(file));
+  if (!fs.existsSync(p)) return null;
+  return "data:image/png;base64," + fs.readFileSync(p).toString("base64");
+});
+
+// 캡쳐 메모를 지우면 그림 파일도 지우기
+ipcMain.on("delete-capture", (_event, file) => {
+  fs.rm(path.join(capDir(), path.basename(file)), { force: true }, () => {});
+});
+
+// 한 번에 하나만 실행 (두 번 실행하면 이미 열린 창을 앞으로)
+const gotLock = app.requestSingleInstanceLock();
+if (!gotLock) app.quit();
+app.on("second-instance", () => {
+  if (!mainWin || mainWin.isDestroyed()) return;
+  if (mainWin.isMinimized()) mainWin.restore();
+  mainWin.show();
+  mainWin.focus();
+});
+
+app.whenReady().then(() => {
+  if (!gotLock) return;
+  fs.mkdirSync(capDir(), { recursive: true });
+
+  // capture://img/cap-123.png → 캡쳐 폴더의 cap-123.png 파일
+  protocol.handle("capture", (req) => {
+    const name = path.basename(new URL(req.url).pathname);
+    const p = path.join(capDir(), name);
+    if (!fs.existsSync(p)) return new Response("없는 그림이에요", { status: 404 });
+    return new Response(fs.readFileSync(p), { headers: { "content-type": "image/png" } });
+  });
+
+  createMainWindow();
+
+  const ok = globalShortcut.register(CAPTURE_KEY, () => startCapture(false));
+  if (!ok) console.log(`⚠️ ${CAPTURE_KEY} 단축키를 다른 프로그램이 쓰고 있어요. main.cjs의 CAPTURE_KEY를 바꿔주세요.`);
+});
+
+app.on("will-quit", () => globalShortcut.unregisterAll());
+app.on("window-all-closed", () => app.quit());
